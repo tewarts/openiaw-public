@@ -1,0 +1,280 @@
+// Live values as tiles, grouped as the former Python version's cards: Engine, Mixture, Temperatures and electrical.
+// Each tile shows the value and its unit, the sensor signal voltage where it is known, a note, and a trend trace
+// along the bottom over the last 10 s (values read every cycle) or 20 s. The trace scales to what it holds, has no
+// axis, and leaves a gap where there was no fresh reply.
+
+import { ScopeView, ScopeLane, ScopeTrace } from "scope.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Palette, Fonts, Sizes, Mark, ColumnHead, SectionHeading, Notice, MarksLegend, Btn } from "theme.slint";
+import { HelpMark } from "help.slint";
+
+export struct Tile {
+    // the read's name in the family file, for its help
+    name: string,
+    title: string,
+    value: string,
+    unit: string,
+    volts: string,
+    note: string,
+    // 0 fresh, 1 no fresh reply, 2 past the ECU's fault limit
+    kind: int,
+    confirmed: bool,
+    // path commands in a 1000 x 100 box
+    trend: string,
+}
+
+export struct TileGroup {
+    title: string,
+    tiles: [Tile],
+}
+
+component TileCard inherits Rectangle {
+    callback help(string);
+    in property <Tile> tile;
+    background: root.tile.kind == 2 ? Palette.row-note : Palette.white;
+    border-width: root.tile.kind == 2 ? 2px : 1px;
+    border-color: root.tile.kind == 2 ? Palette.ink : Palette.hairline;
+    border-radius: Sizes.radius;
+    accessible-role: text;
+    accessible-label: root.tile.title + " " + root.tile.value + " " + root.tile.unit;
+
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 0px;
+        HorizontalLayout {
+            spacing: Sizes.space-s;
+            VerticalLayout {
+                alignment: center;
+                Mark {
+                    confirmed: root.tile.confirmed;
+                }
+            }
+            Text {
+                text: root.tile.title;
+                horizontal-stretch: 1;
+                font-family: Fonts.condensed;
+                font-size: Sizes.column-head;
+                color: Palette.grey;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            HelpMark {
+                clicked => {
+                    root.help(root.tile.name);
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            height: 40px;
+            Text {
+                text: root.tile.value;
+                font-family: Fonts.condensed;
+                font-weight: 600;
+                font-size: 32px;
+                color: root.tile.kind == 1 ? Palette.grey : Palette.ink;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                padding-top: 12px;
+                Text {
+                    text: root.tile.unit;
+                    font-size: Sizes.body;
+                    color: Palette.grey;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        Text {
+            text: root.tile.volts;
+            height: 19px;
+            font-size: Sizes.caption;
+            color: Palette.grey;
+            overflow: elide;
+        }
+        Text {
+            text: root.tile.note;
+            height: 19px;
+            font-size: Sizes.caption;
+            font-weight: root.tile.kind == 2 ? 600 : 400;
+            color: root.tile.kind == 2 ? Palette.ink : Palette.grey;
+            overflow: elide;
+        }
+        Rectangle {
+            height: 26px;
+            // a hairline baseline, so an empty trace still reads as a trace
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Palette.hairline-light;
+            }
+            if root.tile.trend != "": Path {
+                width: parent.width;
+                height: parent.height;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 1000;
+                viewbox-height: 100;
+                fit: fill;
+                commands: root.tile.trend;
+                stroke: root.tile.kind == 1 ? Palette.hairline : Palette.ink;
+                stroke-width: 2px;
+                stroke-line-join: round;
+                stroke-line-cap: round;
+            }
+        }
+    }
+}
+
+// The tiles of one group as an even block: as few rows as the width allows, the tiles shared evenly across
+// them (9 values at 4 a row are 3 rows of 3, not 4 + 4 + 1); a short last row, or tiles capped in width, centred.
+component TileGrid inherits Rectangle {
+    in property <[Tile]> tiles;
+    callback help(string);
+    property <length> gap: Sizes.space-s;
+    property <length> min-w: 230px;
+    property <length> tile-h: 156px;
+    property <int> n: root.tiles.length;
+    property <int> max-cols: Math.max(1, Math.floor((root.width + root.gap) / (root.min-w + root.gap)));
+    property <int> rows: root.n == 0 ? 0 : Math.ceil(root.n / root.max-cols);
+    property <int> cols: root.rows == 0 ? 1 : Math.ceil(root.n / root.rows);
+    property <length> tile-w: Math.min((root.width - (root.cols - 1) * root.gap) / root.cols, root.min-w * 1.8);
+    min-width: root.min-w;
+    height: root.rows == 0 ? 0px : root.rows * root.tile-h + (root.rows - 1) * root.gap;
+
+    for t[i] in root.tiles: TileCard {
+        property <int> r: Math.floor(i / root.cols);
+        property <int> c: Math.mod(i, root.cols);
+        property <int> in-row: Math.min(root.cols, root.n - self.r * root.cols);
+        x: (root.width - (self.in-row * root.tile-w + (self.in-row - 1) * root.gap)) / 2 + self.c * (root.tile-w + root.gap);
+        y: self.r * (root.tile-h + root.gap);
+        width: root.tile-w;
+        height: root.tile-h;
+        tile: t;
+        help(n) => {
+            root.help(n);
+        }
+    }
+}
+
+export component LiveScreen inherits ScrollView {
+    in property <[TileGroup]> groups;
+    // 0 the tiles, 1 the scope
+    in-out property <int> view;
+    in property <[ScopeLane]> scope-lanes;
+    in property <[ScopeTrace]> scope-traces;
+    in property <[string]> scope-axis;
+    in property <bool> scope-frozen;
+    in property <int> scope-window-index;
+    in property <[string]> scope-hover-values;
+    in property <string> scope-hover-time;
+    callback view-changed();
+    callback scope-window-chosen(int);
+    callback scope-freeze-toggled();
+    callback scope-step(float);
+    callback scope-trace-toggled(string, bool);
+    callback scope-hover(float);
+    in property <string> plausibility;
+    in property <bool> connected;
+    in property <string> polling-note;
+    callback help(string);
+    callback polling();
+
+    VerticalLayout {
+        padding: Sizes.space-xl;
+        spacing: Sizes.space-m;
+        alignment: start;
+        SectionHeading {
+            title: "Live values";
+            caption: "Scaled with the factory tester's own formulas. A value with no fresh reply shows --. A tile with a firm border looks implausible for its sensor: the ECU decides faults, this is only a hint.";
+        }
+        if root.connected: HorizontalLayout {
+            spacing: Sizes.space-m;
+            alignment: start;
+            Btn {
+                text: "Tiles";
+                primary: root.view == 0;
+                clicked => {
+                    root.view = 0;
+                    root.view-changed();
+                }
+            }
+            Btn {
+                text: "Scope";
+                primary: root.view == 1;
+                clicked => {
+                    root.view = 1;
+                    root.view-changed();
+                }
+            }
+            Rectangle {
+                width: Sizes.space-m;
+            }
+            Btn {
+                text: "Polling…";
+                clicked => {
+                    root.polling();
+                }
+            }
+            Text {
+                text: root.polling-note == "" ? "Every value is read. Fewer values update more often." : root.polling-note;
+                color: Palette.grey;
+                vertical-alignment: center;
+            }
+        }
+        if root.groups.length == 0: Text {
+            text: root.connected ? "Waiting for the first readings." : "The values appear here once the ECU has identified itself. Connect on the Connect screen.";
+            color: Palette.grey;
+            wrap: word-wrap;
+        }
+        if root.view == 1 && root.groups.length > 0: ScopeView {
+            lanes: root.scope-lanes;
+            traces: root.scope-traces;
+            axis: root.scope-axis;
+            frozen: root.scope-frozen;
+            window-index: root.scope-window-index;
+            hover-values: root.scope-hover-values;
+            hover-time: root.scope-hover-time;
+            window-chosen(i) => {
+                root.scope-window-chosen(i);
+            }
+            freeze-toggled => {
+                root.scope-freeze-toggled();
+            }
+            step(s) => {
+                root.scope-step(s);
+            }
+            trace-toggled(r, on) => {
+                root.scope-trace-toggled(r, on);
+            }
+            hover(f) => {
+                root.scope-hover(f);
+            }
+        }
+        if root.view == 0: VerticalLayout {
+        spacing: Sizes.space-m;
+        for g in root.groups: VerticalLayout {
+            spacing: Sizes.space-s;
+            padding-top: Sizes.space-s;
+            ColumnHead {
+                text: g.title;
+            }
+            TileGrid {
+                tiles: g.tiles;
+                help(n) => {
+                    root.help(n);
+                }
+            }
+        }
+        }
+        if root.plausibility != "": Notice {
+            kind: 0;
+            text: root.plausibility;
+        }
+        MarksLegend { }
+    }
+}

@@ -1,0 +1,1715 @@
+// OpenIAW main window: header, status strip, and the Connect, Identification, Live values and Fault memory
+// screens, and the Dashboard. The look follows the shared design kit (design/design-language.md); read only throughout, since this
+// milestone cannot send anything that changes the car.
+
+import { ScrollView, ComboBox, Slider, CheckBox, LineEdit, TextEdit } from "std-widgets.slint";
+import { Palette, Fonts, Sizes, Mark, MarkCell, FaultMark, Rule, ColumnHead, SectionHeading, Btn, Notice, MarksLegend, DangerBtn } from "theme.slint";
+import { TestCard, Check, Confirm, TestsScreen, ConfirmDialog } from "tests.slint";
+import { RecordingRow, RecordingsList, ReplayBar } from "record.slint";
+import { MapCell, MapRow, TableLine, EpromScreen } from "eprom.slint";
+import { BankRow, F40Check, BothScreen } from "banks.slint";
+import { KwpRow, KwpFault, KwpFact, KwpTestRow, KwpScreen } from "kwp.slint";
+import { HelpExpect, HelpPage, HelpDialog } from "help.slint";
+import { PollRow, PollingDialog } from "polling.slint";
+import { StepLine, CheckLine2, LiveLine, MeasureLine, SummaryLine, PinLine, TargetBar, WorkshopScreen } from "workshop.slint";
+import { Tile, TileGroup, LiveScreen } from "live.slint";
+import { ScopeLane, ScopeTrace } from "scope.slint";
+
+export struct RomAdc {
+    channel: int,
+    label: string,
+    raw: float,
+}
+import { DashShape, DashLabel, DashNeedle, DashLamp, DashPeak, DashReading, DashScreen } from "dash.slint";
+
+export { ScopeLane, ScopeTrace, PollRow, F40Check, KwpRow, KwpFault, KwpFact, KwpTestRow, StepLine, CheckLine2, LiveLine, MeasureLine, SummaryLine, PinLine, TargetBar, HelpExpect, HelpPage, BankRow, MapCell, MapRow, TableLine, RecordingRow, TestCard, Check, Confirm, Tile, TileGroup, DashShape, DashLabel, DashNeedle, DashLamp, DashPeak, DashReading }
+
+export struct FaultRow {
+    name: string,
+    // 0 current, 1 stored
+    state: int,
+    view: string,
+    reason: string,
+    help: string,
+    code: string,
+    confirmed: bool,
+}
+
+export struct Fact {
+    label: string,
+    value: string,
+    mono: bool,
+}
+
+export global App {
+    // 0 connect, 1 identification, 2 live values, 3 fault memory, 4 dashboard, 5 actions that change the car, 6 EPROM, 7 both ECUs, 8 workshop, 9 KWP2000
+    in-out property <int> screen: 0;
+    in property <string> header-title: "OpenIAW";
+    in property <string> header-sub: "Weber-Marelli IAW diagnostics";
+    in property <string> status-text: "Not connected";
+    in property <bool> simulated;
+    in property <bool> connected;
+    in property <string> session-time;
+
+    // ---- Connect
+    in property <[string]> ports;
+    in-out property <int> port-index;
+    in-out property <string> other-port;
+    // 0 idle, 1 opening or listening, 2 polling, 3 not identified (Skip ISO offered)
+    in property <int> connect-stage;
+    in property <string> connect-message;
+    in property <string> error-text;
+    in property <[string]> families;
+    in-out property <int> family-index;
+    in property <[string]> variants;
+    in-out property <int> variant-index;
+    in property <bool> sim-controls;
+    // ---- the ROM simulator (src/rom_sim.rs)
+    in property <int> rom-index;
+    in-out property <string> rom-path;
+    in property <string> rom-check-text;
+    in property <bool> rom-controls;
+    in-out property <bool> rom-key-on;
+    in-out property <float> rom-rpm;
+    in-out property <[RomAdc]> rom-adc;
+    in property <string> rom-status;
+    callback rom-choose();
+    // the path was typed (or set by a self-check): check it
+    callback rom-choose-checked();
+    callback rom-key(bool);
+    callback rom-rpm-changed();
+    callback rom-adc-changed(int, float);
+    callback rom-pull-lead();
+    in-out property <float> sim-rpm: 850;
+    in-out property <float> sim-throttle: 0.8;
+    in-out property <float> sim-coolant: 88;
+    in-out property <float> sim-air: 28;
+    in-out property <bool> sim-short-throttle;
+    in-out property <bool> sim-short-coolant;
+    in-out property <bool> sim-short-map;
+    in-out property <bool> sim-short-air;
+    in-out property <bool> sim-coolant-fault;
+    // presets and the drive-cycle script (the former Python version's .rbt)
+    callback sim-preset(int);
+    in-out property <string> sim-drive-text;
+    in property <bool> sim-drive-running;
+    in property <string> sim-drive-status;
+    callback sim-drive-toggle();
+
+    // ---- Identification
+    in property <[Fact]> identity;
+
+    // ---- Live values
+    in property <[TileGroup]> tile-groups;
+    in property <string> plausibility;
+    // the Polling dialog: which values are read
+    in-out property <bool> polling-open;
+    // ---- the scope on the Live values screen (src/scope.rs)
+    in-out property <int> live-view;
+    in property <[ScopeLane]> scope-lanes;
+    in property <[ScopeTrace]> scope-traces;
+    in property <[string]> scope-axis;
+    in property <bool> scope-frozen;
+    in property <int> scope-window-index: 1;
+    in property <[string]> scope-hover-values;
+    in property <string> scope-hover-time;
+    callback live-view-changed();
+    callback scope-window-chosen(int);
+    callback scope-freeze-toggled();
+    callback scope-step(float);
+    callback scope-trace-toggled(string, bool);
+    callback scope-hover(float);
+    in property <[PollRow]> polling-rows;
+    in property <string> polling-cycle;
+    in property <bool> polling-afr;
+    in property <string> polling-afr-text;
+    in property <string> polling-note;
+    callback polling-show();
+    callback polling-toggled(int);
+    callback polling-all();
+    callback polling-none();
+    callback polling-afr-preset();
+
+    // ---- Dashboard
+    in property <[DashShape]> dash-shapes;
+    in property <[DashLabel]> dash-labels;
+    in property <[DashNeedle]> dash-needles;
+    in property <[DashLamp]> dash-lamps;
+    in property <[DashPeak]> dash-peaks;
+    in property <[DashReading]> dash-readings;
+    in property <string> dash-throttle: "--";
+    in-out property <bool> dash-night;
+
+    // ---- the car profile (Identification screen)
+    in property <[string]> car-labels;
+    in property <[string]> car-values;
+    in property <string> car-note;
+    callback car-edited(int, string);
+    callback car-save();
+    callback copy-identity();
+
+    // ---- the Workshop screen: guides and the pinout
+    in property <int> workshop-section;
+    in property <[StepLine]> ws-steps;
+    in property <string> ws-title;
+    in property <[string]> ws-paras;
+    in property <[CheckLine2]> ws-checks;
+    in property <[LiveLine]> ws-live;
+    in property <TargetBar> ws-target;
+    in property <string> ws-warn;
+    in property <string> ws-source;
+    in property <bool> ws-back-enabled;
+    in property <bool> ws-next-enabled;
+    in property <string> ws-next-text;
+    in property <[MeasureLine]> ws-measures;
+    in property <[string]> ws-wrong;
+    in property <[string]> ws-notes;
+    in property <bool> ws-optional;
+    in property <int> ws-result;
+    in-out property <string> ws-note;
+    in property <string> ws-test-id;
+    in property <string> ws-test-label;
+    in property <bool> ws-test-allowed;
+    in property <bool> ws-summary;
+    in property <string> ws-summary-counts;
+    in property <[SummaryLine]> ws-summary-lines;
+    in property <string> ws-copied;
+    in property <[string]> ws-pin-tables;
+    in property <int> ws-pin-table;
+    in property <string> ws-pin-title;
+    in property <[PinLine]> ws-pins;
+    in-out property <string> ws-pin-query;
+    in property <string> ws-pin-detail-title;
+    in property <string> ws-pin-detail;
+    callback ws-pick-section(int);
+    callback ws-go(int);
+    callback ws-back();
+    callback ws-next();
+    callback ws-toggle-check(int);
+    callback ws-mark(int);
+    callback ws-note-edited(string);
+    callback ws-copy-summary();
+    callback ws-pick-pin-table(int);
+    callback ws-pin-query-edited(string);
+    callback ws-pick-pin(int);
+
+    // ---- the "?" help for a value or a test
+    in-out property <bool> help-open;
+    in property <HelpPage> help-page;
+    in property <string> help-now;
+    callback help-read(string);
+    callback help-test(string);
+    callback help-closed();
+
+    // ---- the lead check (sends only 0x00)
+    in property <bool> lead-checking;
+    in property <string> lead-check-text;
+    callback check-lead();
+
+    // ---- a second ECU (twin-ECU cars), read only
+    in-out property <int> second-index;
+    // 0 none, 1 listening, 2 identified, 3 not identified
+    in property <int> second-stage;
+    in property <string> second-text;
+    in property <string> second-name;
+    in property <[BankRow]> bank-rows;
+    callback second-connect();
+    callback second-disconnect();
+    // the second ECU sent no identity: read it as an early IAW (the F40's 04F)
+    in property <bool> second-unknown;
+    callback second-read-early();
+    // ---- the KWP2000 screen (later Marelli ECUs)
+    in property <[string]> kwp-families;
+    in-out property <int> kwp-family-index;
+    in property <[string]> kwp-ports;
+    in-out property <int> kwp-port-index;
+    in-out property <bool> kwp-slow-init;
+    in property <int> kwp-stage;
+    in property <bool> kwp-simulated;
+    in property <string> kwp-status: "Not connected.";
+    in property <string> kwp-stats;
+    in property <[KwpFact]> kwp-facts;
+    in property <[KwpRow]> kwp-rows;
+    in property <[KwpFault]> kwp-faults;
+    in property <string> kwp-fault-note;
+    in-out property <bool> kwp-confirm-clear;
+    in property <[KwpTestRow]> kwp-tests;
+    in property <int> kwp-test-running;
+    in property <float> kwp-test-progress;
+    in property <string> kwp-test-note;
+    in-out property <int> kwp-test-confirm;
+    in property <bool> kwp-cylinders-uncleared;
+    in-out property <bool> kwp-cylinders-ticked;
+    in-out property <bool> kwp-sim-engine;
+    callback kwp-test-run(int);
+    callback kwp-test-stop();
+    callback kwp-sim-engine-changed(bool);
+    callback kwp-connect();
+    callback kwp-disconnect();
+    callback kwp-refresh-ports();
+    callback kwp-clear-confirmed();
+    // the F40: 0 not an F40, 1 the first lead is on the right bank, 2 on the left
+    in-out property <int> f40-mode;
+    callback f40-mode-changed();
+    in property <string> bank-first-head: "First lead";
+    in property <string> bank-second-head: "Second lead";
+    in property <[F40Check]> f40-checks;
+
+    // ---- EPROM image
+    in property <string> eprom-file;
+    in property <string> eprom-error;
+    in property <[string]> eprom-findings;
+    in property <[TableLine]> eprom-table;
+    in property <[string]> eprom-map-names;
+    in property <int> eprom-map-index;
+    in property <string> eprom-map-title;
+    in property <[string]> eprom-rpm;
+    in property <[MapRow]> eprom-rows;
+    in property <string> eprom-live-text;
+    callback eprom-open();
+    callback eprom-pick-map(int);
+
+    // ---- Recording and replay
+    in property <bool> recording;
+    in property <string> record-text;
+    in property <[RecordingRow]> recordings;
+    in property <string> recordings-folder;
+    in property <bool> replaying;
+    in property <bool> replay-paused;
+    in property <bool> replay-finished;
+    in property <float> replay-position;
+    in property <float> replay-duration;
+    in property <[float]> replay-marks;
+    in property <int> replay-speed-index: 2;
+    in property <[string]> replay-speeds;
+    in property <string> replay-time;
+    in property <string> replay-event;
+    callback record();
+    callback replay(string);
+    callback open-recording();
+    callback open-recordings-folder();
+    callback replay-play-pause();
+    callback replay-seek(float);
+    callback replay-speed(int);
+
+    // ---- Actions that change the car
+    in property <[TestCard]> test-cards;
+    in property <[Check]> test-checks;
+    in property <string> tests-info: "The tests appear once the ECU has identified itself.";
+    in property <bool> tests-allowed;
+    in property <string> interlock-summary;
+    in property <bool> interlock-ready;
+    in property <bool> test-running;
+    in property <string> test-status: "No test run yet.";
+    in property <bool> test-status-warn;
+    in property <float> test-progress;
+    in-out property <bool> test-alert;
+    in-out property <bool> confirm-open;
+    in property <Confirm> confirm;
+
+    // ---- Fault memory
+    in property <[FaultRow]> faults;
+    in property <int> current-count;
+    in property <int> stored-count;
+    in property <bool> has-stored-view;
+    in property <bool> faults-confirmed;
+    in property <[string]> status-bits;
+    in property <string> fault-note;
+    in property <string> fault-raw;
+
+    callback refresh-ports();
+    callback connect();
+    callback retry();
+    callback skip-iso();
+    callback disconnect();
+    callback family-changed(int);
+    callback sim-changed();
+    callback dash-night-changed();
+    callback test-requested(string);
+    callback test-confirmed(string, bool);
+    callback test-abort();
+    callback dash-reset-peaks();
+
+    public function goto(n: int) {
+        self.screen = n;
+    }
+}
+
+component Tab inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked();
+    height: 44px;
+    preferred-width: label.preferred-width + 28px;
+    min-width: label.preferred-width + 8px;
+    background: touch.has-hover && !root.selected ? Palette.paper : transparent;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+    label := Text {
+        text: root.text;
+        font-family: Fonts.condensed;
+        font-weight: root.selected ? 600 : 400;
+        font-size: Sizes.button;
+        color: Palette.ink;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    // the page you are on has a firm rule under it
+    Rectangle {
+        y: parent.height - 4px;
+        height: 4px;
+        background: root.selected ? Palette.ink : transparent;
+    }
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// A label above a control, in the condensed grey of column heads.
+component Field inherits VerticalLayout {
+    in property <string> label;
+    spacing: Sizes.space-xs;
+    ColumnHead {
+        text: root.label;
+    }
+    @children
+}
+
+component SimSlider inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> shown;
+    in property <float> minimum;
+    in property <float> maximum;
+    in-out property <float> value;
+    callback changed();
+    spacing: Sizes.space-m;
+    Text {
+        text: root.label;
+        width: 150px;
+        vertical-alignment: center;
+        color: Palette.ink;
+    }
+    Slider {
+        horizontal-stretch: 1;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        value <=> root.value;
+        changed => {
+            root.changed();
+        }
+    }
+    Text {
+        text: root.shown;
+        width: 90px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        font-family: Fonts.condensed;
+        font-size: Sizes.body;
+        color: Palette.ink;
+    }
+}
+
+component ConnectScreen inherits ScrollView {
+    VerticalLayout {
+        padding: Sizes.space-xl;
+        spacing: Sizes.space-l;
+        alignment: start;
+        SectionHeading {
+            title: "Connect to the ECU";
+            caption: "The ECU sends its identity once, at key-on. OpenIAW identifies the ECU only from what the ECU itself sends, and never guesses.";
+        }
+        HorizontalLayout {
+            spacing: Sizes.space-l;
+            Field {
+                label: "Lead or simulator";
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    spacing: Sizes.space-s;
+                    ComboBox {
+                        horizontal-stretch: 1;
+                        min-height: Sizes.target-min;
+                        model: App.ports;
+                        current-index <=> App.port-index;
+                        enabled: App.connect-stage == 0;
+                    }
+                    Btn {
+                        text: "Refresh";
+                        enabled: App.connect-stage == 0;
+                        clicked => {
+                            App.refresh-ports();
+                        }
+                    }
+                }
+            }
+            Field {
+                label: "Or type a port (COM5, or socket://localhost:7000 for the ROM simulator)";
+                horizontal-stretch: 1;
+                LineEdit {
+                    min-height: Sizes.target-min;
+                    text <=> App.other-port;
+                    enabled: App.connect-stage == 0;
+                    placeholder-text: "Leave empty to use the list";
+                }
+            }
+        }
+        if App.port-index == App.rom-index && App.other-port == "": VerticalLayout {
+            spacing: Sizes.space-s;
+            Field {
+                label: "EPROM image to run on the emulator";
+                HorizontalLayout {
+                    spacing: Sizes.space-s;
+                    LineEdit {
+                        horizontal-stretch: 1;
+                        min-height: Sizes.target-min;
+                        text <=> App.rom-path;
+                        enabled: App.connect-stage == 0;
+                        edited => {
+                            App.rom-choose-checked();
+                        }
+                        placeholder-text: "A 16 KB early-IAW image (.bin)";
+                    }
+                    Btn {
+                        text: "Choose…";
+                        enabled: App.connect-stage == 0;
+                        clicked => {
+                            App.rom-choose();
+                        }
+                    }
+                }
+            }
+            Text {
+                text: App.rom-check-text;
+                color: Palette.grey;
+                wrap: word-wrap;
+            }
+        }
+        Notice {
+            kind: 0;
+            text: "1. Turn the ignition off.   2. Press Connect.   3. Turn the ignition on within 10 seconds. With the engine already running, the ECU cannot send its identity: Connect, then pick the ECU by hand when asked (read only).";
+        }
+        HorizontalLayout {
+            spacing: Sizes.space-m;
+            alignment: start;
+            if !App.connected && App.connect-stage != 1: Btn {
+                text: "Connect";
+                primary: true;
+                clicked => {
+                    App.connect();
+                }
+            }
+            if App.connected || App.connect-stage == 1: Btn {
+                text: App.connect-stage == 1 ? "Cancel" : App.replaying ? "Stop the replay" : "Disconnect";
+                clicked => {
+                    App.disconnect();
+                }
+            }
+            if !App.connected && App.connect-stage == 0: Btn {
+                text: App.lead-checking ? "Checking the lead..." : "Check the lead";
+                enabled: !App.lead-checking;
+                clicked => {
+                    App.check-lead();
+                }
+            }
+            Text {
+                text: App.connect-message;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                color: Palette.ink;
+            }
+        }
+        if App.error-text != "": Notice {
+            kind: 1;
+            text: App.error-text;
+        }
+        if App.lead-check-text != "" && !App.connected: Text {
+            text: App.lead-check-text;
+            font-family: Fonts.mono;
+            font-size: Sizes.caption;
+            wrap: word-wrap;
+            color: Palette.ink;
+        }
+        if !App.connected && App.connect-stage == 0: RecordingsList {
+            rows: App.recordings;
+            folder: App.recordings-folder;
+            enabled: true;
+            replay(path) => {
+                App.replay(path);
+            }
+            open-other => {
+                App.open-recording();
+            }
+            open-folder => {
+                App.open-recordings-folder();
+            }
+        }
+        if !App.replaying: VerticalLayout {
+            spacing: Sizes.space-m;
+            padding-top: Sizes.space-m;
+            SectionHeading {
+                title: "A second ECU (twin-ECU cars)";
+                caption: "The Ferrari F40 has two ECUs, one for each bank of cylinders, each with its own diagnostic plug; the 288 GTO has two as well. Plug a second lead into the other ECU's plug and connect it here, before the ignition goes on, as with the first. The second ECU is read only: no tests, no recording.";
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-m;
+                alignment: start;
+                Text {
+                    text: "This car:";
+                    vertical-alignment: center;
+                    color: Palette.ink;
+                }
+                ComboBox {
+                    width: 460px;
+                    min-height: Sizes.target-min;
+                    model: ["Twin-ECU car, banks not named", "Ferrari F40: the first lead is on the right bank (cyl 1-4)", "Ferrari F40: the first lead is on the left bank (cyl 5-8)"];
+                    current-index <=> App.f40-mode;
+                    selected => {
+                        App.f40-mode-changed();
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-m;
+                alignment: start;
+                ComboBox {
+                    width: 360px;
+                    min-height: Sizes.target-min;
+                    model: App.ports;
+                    current-index <=> App.second-index;
+                    enabled: App.second-stage == 0;
+                }
+                if App.second-unknown: Btn {
+                    text: "Read it as an early IAW";
+                    clicked => {
+                        App.second-read-early();
+                    }
+                }
+                if App.second-stage == 0: Btn {
+                    text: "Connect the second ECU";
+                    clicked => {
+                        App.second-connect();
+                    }
+                }
+                if App.second-stage != 0: Btn {
+                    text: App.second-stage == 1 ? "Cancel" : "Disconnect the second ECU";
+                    clicked => {
+                        App.second-disconnect();
+                    }
+                }
+                Text {
+                    text: App.second-text;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                    color: Palette.ink;
+                }
+            }
+        }
+        if !App.replaying: VerticalLayout {
+            spacing: Sizes.space-m;
+            padding-top: Sizes.space-m;
+            SectionHeading {
+                title: "Later Marelli ECUs (KWP2000)";
+                caption: "IAW 59M, 5AM, 5SM, MIU1 and MIU G3 (Ducati, Aprilia, Guzzi) speak KWP2000 at 10400 baud, not the Delta's protocol. They have their own screen and their own lead.";
+            }
+            HorizontalLayout {
+                alignment: start;
+                Btn {
+                    text: "Open the KWP2000 screen";
+                    clicked => {
+                        App.goto(9);
+                    }
+                }
+            }
+        }
+        if App.connect-stage == 3: VerticalLayout {
+            spacing: Sizes.space-m;
+            SectionHeading {
+                title: "ECU not identified";
+                caption: "Try again with a fresh key cycle, or pick the ECU by hand (the factory tester's Skip ISO). A hand pick gives readings only.";
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-l;
+                Field {
+                    label: "ECU family";
+                    horizontal-stretch: 1;
+                    ComboBox {
+                        min-height: Sizes.target-min;
+                        model: App.families;
+                        current-index <=> App.family-index;
+                        selected => {
+                            App.family-changed(self.current-index);
+                        }
+                    }
+                }
+                Field {
+                    label: "Variant";
+                    horizontal-stretch: 1;
+                    ComboBox {
+                        min-height: Sizes.target-min;
+                        model: App.variants;
+                        current-index <=> App.variant-index;
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-m;
+                alignment: start;
+                Btn {
+                    text: "Try again";
+                    primary: true;
+                    clicked => {
+                        App.retry();
+                    }
+                }
+                Btn {
+                    text: "Use this ECU, read only";
+                    clicked => {
+                        App.skip-iso();
+                    }
+                }
+            }
+        }
+        if App.rom-controls: VerticalLayout {
+            spacing: Sizes.space-s;
+            SectionHeading {
+                title: "Simulated ECU (your EPROM)";
+                caption: "The ECU's own program runs on the emulator, in real time. These set what its sensors give it: the ROM converts the readings, decides faults and answers the tester itself.";
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-s;
+                alignment: start;
+                Btn {
+                    text: App.rom-key-on ? "Ignition OFF" : "Ignition ON";
+                    primary: !App.rom-key-on;
+                    clicked => {
+                        App.rom-key-on = !App.rom-key-on;
+                        if !App.rom-key-on {
+                            App.rom-rpm = 0;
+                        }
+                        App.rom-key(App.rom-key-on);
+                    }
+                }
+                Btn {
+                    text: "Pull the lead for 5 s";
+                    clicked => {
+                        App.rom-pull-lead();
+                    }
+                }
+                Text {
+                    text: App.rom-status;
+                    color: Palette.ink;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+            SimSlider {
+                label: "Engine speed";
+                minimum: 0;
+                maximum: 7000;
+                value <=> App.rom-rpm;
+                shown: App.rom-key-on ? Math.round(App.rom-rpm) + " rpm" : "key off";
+                changed => {
+                    App.rom-rpm-changed();
+                }
+            }
+            Text {
+                text: "Sensor inputs, as the converter readings (0-255) the ECU measures:";
+                color: Palette.grey;
+            }
+            for a[i] in App.rom-adc: SimSlider {
+                label: a.label;
+                minimum: 0;
+                maximum: 255;
+                value: a.raw;
+                shown: Math.round(self.value);
+                changed => {
+                    App.rom-adc-changed(a.channel, self.value);
+                }
+            }
+        }
+        if App.sim-controls: VerticalLayout {
+            spacing: Sizes.space-s;
+            SectionHeading {
+                title: "Simulated engine";
+                caption: "The simulated ECU turns these into the raw bytes the factory tables give, so every screen works as with a car.";
+            }
+            SimSlider {
+                label: "Engine speed";
+                minimum: 0;
+                maximum: 7000;
+                value <=> App.sim-rpm;
+                shown: Math.round(App.sim-rpm) + " rpm";
+                changed => {
+                    App.sim-changed();
+                }
+            }
+            SimSlider {
+                label: "Throttle";
+                minimum: 0.8;
+                maximum: 85;
+                value <=> App.sim-throttle;
+                shown: Math.round(App.sim-throttle) + " deg";
+                changed => {
+                    App.sim-changed();
+                }
+            }
+            SimSlider {
+                label: "Coolant";
+                minimum: -20;
+                maximum: 120;
+                value <=> App.sim-coolant;
+                shown: Math.round(App.sim-coolant) + " degC";
+                changed => {
+                    App.sim-changed();
+                }
+            }
+            SimSlider {
+                label: "Intake air";
+                minimum: -20;
+                maximum: 80;
+                value <=> App.sim-air;
+                shown: Math.round(App.sim-air) + " degC";
+                changed => {
+                    App.sim-changed();
+                }
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-s;
+                alignment: start;
+                Text {
+                    text: "Presets:";
+                    vertical-alignment: center;
+                    color: Palette.ink;
+                }
+                for p[i] in ["Key on, engine off", "Idle", "Cruise", "Full boost"]: Btn {
+                    text: p;
+                    clicked => {
+                        App.sim-preset(i);
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-xl;
+                alignment: start;
+                CheckBox {
+                    text: "Throttle sensor shorted";
+                    checked <=> App.sim-short-throttle;
+                    toggled => {
+                        App.sim-changed();
+                    }
+                }
+                CheckBox {
+                    text: "Coolant sensor shorted";
+                    checked <=> App.sim-short-coolant;
+                    toggled => {
+                        App.sim-changed();
+                    }
+                }
+                CheckBox {
+                    text: "MAP sensor shorted";
+                    checked <=> App.sim-short-map;
+                    toggled => {
+                        App.sim-changed();
+                    }
+                }
+                CheckBox {
+                    text: "Air sensor shorted";
+                    checked <=> App.sim-short-air;
+                    toggled => {
+                        App.sim-changed();
+                    }
+                }
+                CheckBox {
+                    text: "Coolant sensor fault";
+                    checked <=> App.sim-coolant-fault;
+                    toggled => {
+                        App.sim-changed();
+                    }
+                }
+            }
+            Text {
+                text: "Drive cycle: one step per line, duration_ms | rpm from | rpm to. It loops until stopped, and the throttle follows the engine speed.";
+                color: Palette.grey;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-m;
+                alignment: start;
+                TextEdit {
+                    width: 320px;
+                    height: 120px;
+                    text <=> App.sim-drive-text;
+                    font-size: 14px;
+                    enabled: !App.sim-drive-running;
+                }
+                VerticalLayout {
+                    spacing: Sizes.space-s;
+                    alignment: start;
+                    Btn {
+                        text: App.sim-drive-running ? "Stop the drive cycle" : "Run the drive cycle";
+                        primary: !App.sim-drive-running;
+                        clicked => {
+                            App.sim-drive-toggle();
+                        }
+                    }
+                    Text {
+                        text: App.sim-drive-status;
+                        color: Palette.ink;
+                        wrap: word-wrap;
+                        width: 320px;
+                    }
+                }
+            }
+        }
+    }
+}
+
+component IdentityScreen inherits ScrollView {
+    VerticalLayout {
+        padding: Sizes.space-xl;
+        spacing: 0px;
+        alignment: start;
+        SectionHeading {
+            title: "Identification";
+            caption: "What the ECU sent, what it was matched to in the family files, and how the line is behaving.";
+        }
+        Rectangle {
+            height: Sizes.space-m;
+        }
+        if App.identity.length == 0: Text {
+            text: "Not connected.";
+            color: Palette.grey;
+        }
+        for fact in App.identity: VerticalLayout {
+            HorizontalLayout {
+                padding-top: Sizes.space-s;
+                padding-bottom: Sizes.space-s;
+                spacing: Sizes.space-l;
+                Text {
+                    text: fact.label;
+                    width: 220px;
+                    color: Palette.grey;
+                    font-size: Sizes.body;
+                }
+                Text {
+                    text: fact.value;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                    color: Palette.ink;
+                    font-size: Sizes.body;
+                    font-family: fact.mono ? Fonts.mono : Fonts.sans;
+                }
+            }
+            Rule { }
+        }
+        Rectangle {
+            height: Sizes.space-xl;
+        }
+        SectionHeading {
+            title: "Car profile";
+            caption: "Saved on this PC and written into every recording, so a recording says which car it came from.";
+        }
+        Rectangle {
+            height: Sizes.space-m;
+        }
+        for label[i] in App.car-labels: HorizontalLayout {
+            padding-top: 3px;
+            padding-bottom: 3px;
+            spacing: Sizes.space-l;
+            Text {
+                text: label;
+                width: 220px;
+                color: Palette.grey;
+                vertical-alignment: center;
+            }
+            LineEdit {
+                horizontal-stretch: 1;
+                max-width: 560px;
+                text: App.car-values[i];
+                edited(t) => {
+                    App.car-edited(i, t);
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-top: Sizes.space-m;
+            spacing: Sizes.space-m;
+            alignment: start;
+            Btn {
+                text: "Save car profile";
+                primary: true;
+                clicked => {
+                    App.car-save();
+                }
+            }
+            Btn {
+                text: "Copy identity";
+                clicked => {
+                    App.copy-identity();
+                }
+            }
+            Text {
+                text: App.car-note;
+                color: Palette.grey;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+component CountBox inherits VerticalLayout {
+    in property <string> label;
+    in property <string> count;
+    in property <int> state;
+    spacing: Sizes.space-xs;
+    HorizontalLayout {
+        spacing: Sizes.space-s;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            FaultMark {
+                state: root.state;
+            }
+        }
+        ColumnHead {
+            text: root.label;
+            vertical-alignment: center;
+        }
+    }
+    Text {
+        text: root.count;
+        font-family: Fonts.condensed;
+        font-weight: 600;
+        font-size: 40px;
+        color: root.state == 2 ? Palette.grey : Palette.ink;
+    }
+}
+
+component FaultsScreen inherits ScrollView {
+    VerticalLayout {
+        padding: Sizes.space-xl;
+        spacing: Sizes.space-m;
+        alignment: start;
+        SectionHeading {
+            title: "Fault memory";
+            caption: "Faults are shown once two reads in a row agree, as the factory tester does: a single read can catch a glitch.";
+        }
+        HorizontalLayout {
+            spacing: Sizes.space-xxl;
+            alignment: start;
+            CountBox {
+                label: "Current";
+                count: App.faults-confirmed ? App.current-count : "--";
+                state: App.faults-confirmed ? 0 : 2;
+            }
+            if App.has-stored-view: CountBox {
+                label: "Stored";
+                count: App.faults-confirmed ? App.stored-count : "--";
+                state: App.faults-confirmed ? 1 : 2;
+            }
+        }
+        if !App.faults-confirmed && App.connected: Notice {
+            kind: 0;
+            text: "Waiting for two matching reads of the fault registers.";
+        }
+        if !App.connected: Text {
+            text: "Not connected.";
+            color: Palette.grey;
+        }
+        if App.faults-confirmed && App.faults.length == 0: Notice {
+            kind: 0;
+            text: "No faults set.";
+        }
+        for f in App.faults: VerticalLayout {
+            HorizontalLayout {
+                padding-top: Sizes.space-m;
+                padding-bottom: Sizes.space-m;
+                spacing: Sizes.space-l;
+                VerticalLayout {
+                    alignment: start;
+                    padding-top: 3px;
+                    FaultMark {
+                        state: f.state;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Sizes.space-xs;
+                    HorizontalLayout {
+                        spacing: Sizes.space-s;
+                        Text {
+                            text: f.name;
+                            font-family: Fonts.condensed;
+                            font-weight: 600;
+                            font-size: Sizes.section-heading;
+                            color: Palette.ink;
+                        }
+                        Text {
+                            text: f.view;
+                            vertical-alignment: center;
+                            color: Palette.grey;
+                            font-size: Sizes.caption;
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Mark {
+                                confirmed: f.confirmed;
+                            }
+                        }
+                        Text {
+                            text: f.code;
+                            vertical-alignment: center;
+                            font-family: Fonts.mono;
+                            font-size: Sizes.caption;
+                            color: Palette.grey;
+                        }
+                    }
+                    if f.reason != "": Text {
+                        text: "Cause: " + f.reason;
+                        color: Palette.ink;
+                        wrap: word-wrap;
+                    }
+                    if f.help != "": Text {
+                        text: f.help;
+                        color: Palette.grey;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            Rule { }
+        }
+        if App.status-bits.length > 0: VerticalLayout {
+            spacing: Sizes.space-xs;
+            padding-top: Sizes.space-l;
+            ColumnHead {
+                text: "ECU status (not faults)";
+            }
+            for s in App.status-bits: Text {
+                text: s;
+                color: Palette.ink;
+            }
+        }
+        if App.fault-note != "": Text {
+            text: App.fault-note;
+            color: Palette.grey;
+            wrap: word-wrap;
+        }
+        if App.fault-raw != "": Text {
+            text: App.fault-raw;
+            font-family: Fonts.mono;
+            font-size: Sizes.caption;
+            color: Palette.grey;
+        }
+        MarksLegend { }
+    }
+}
+
+// The screens' tabs: in the header when the window is wide, on a row of their own when it is not.
+component TabBar inherits HorizontalLayout {
+
+    alignment: center;
+    spacing: 2px;
+    Tab {
+        text: "Connect";
+        selected: App.screen == 0;
+        clicked => {
+            App.goto(0);
+        }
+    }
+    Tab {
+        text: "Identification";
+        selected: App.screen == 1;
+        clicked => {
+            App.goto(1);
+        }
+    }
+    Tab {
+        text: "Live values";
+        selected: App.screen == 2;
+        clicked => {
+            App.goto(2);
+        }
+    }
+    Tab {
+        text: "Dashboard";
+        selected: App.screen == 4;
+        clicked => {
+            App.goto(4);
+        }
+    }
+    Tab {
+        text: "Fault memory";
+        selected: App.screen == 3;
+        clicked => {
+            App.goto(3);
+        }
+    }
+    if App.second-stage == 2: Tab {
+        text: "Both ECUs";
+        selected: App.screen == 7;
+        clicked => {
+            App.goto(7);
+        }
+    }
+    if App.screen == 9 || App.kwp-stage != 0: Tab {
+        text: "KWP2000";
+        selected: App.screen == 9;
+        clicked => {
+            App.goto(9);
+        }
+    }
+    Tab {
+        text: "Workshop";
+        selected: App.screen == 8;
+        clicked => {
+            App.goto(8);
+        }
+    }
+    Tab {
+        text: "EPROM";
+        selected: App.screen == 6;
+        clicked => {
+            App.goto(6);
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "OpenIAW";
+    default-font-family: Fonts.sans;
+    default-font-size: Sizes.body;
+    background: Palette.paper;
+    preferred-width: 1200px;
+    preferred-height: 760px;
+    min-width: 900px;
+    min-height: 560px;
+
+    // Replay keys, as in the former Python version: Space pauses and plays, Left and Right step 1 s (Shift: 10 s). A key a
+    // focused box or button uses itself is theirs.
+    keys := FocusScope {
+        init => {
+            self.focus();
+        }
+        key-pressed(event) => {
+            if !App.replaying {
+                return reject;
+            }
+            if event.text == " " {
+                App.replay-play-pause();
+                return accept;
+            }
+            if event.text == Key.LeftArrow || event.text == Key.RightArrow {
+                if App.replay-duration <= 0 {
+                    return reject;
+                }
+                App.replay-seek(Math.max(0, Math.min(App.replay-duration, App.replay-position + (event.text == Key.LeftArrow ? -1 : 1) * (event.modifiers.shift ? 10 : 1))));
+                return accept;
+            }
+            reject
+        }
+    VerticalLayout {
+        // ---- Header bar: what you are working on at the left, tabs in the middle, the Read only badge at the right.
+        // Its width does not size the window (the tabs move by the window's width, below).
+        Rectangle {
+            height: 68px;
+            background: Palette.white;
+            HorizontalLayout {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                padding-left: Sizes.space-xl;
+                padding-right: Sizes.space-xl;
+                spacing: 14px;
+                VerticalLayout {
+                    alignment: center;
+                    min-width: 120px;
+                    max-width: 420px;
+                    Text {
+                        text: App.header-title;
+                        font-family: Fonts.condensed;
+                        font-weight: 600;
+                        font-size: 22px;
+                        color: Palette.ink;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: App.header-sub;
+                        font-size: Sizes.caption;
+                        color: Palette.grey;
+                        overflow: elide;
+                    }
+                }
+                if root.width >= 1560px: TabBar {
+                    horizontal-stretch: 1;
+                }
+                if root.width < 1560px: Rectangle {
+                    horizontal-stretch: 1;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    DangerBtn {
+                        text: "Actions that change the car";
+                        clicked => {
+                            App.goto(5);
+                        }
+                    }
+                }
+                // nothing changes the car unless you start an action and confirm it; while one runs, this says so
+                badge := VerticalLayout {
+                    alignment: center;
+                    property <bool> driving: App.test-running || App.kwp-test-running >= 0;
+                    Rectangle {
+                        height: 40px;
+                        width: 136px;
+                        border-width: 2px;
+                        border-color: badge.driving ? Palette.red : Palette.ink;
+                        border-radius: Sizes.radius;
+                        accessible-role: text;
+                        accessible-label: badge.driving ? "Test running" : "Read only";
+                        Text {
+                            text: badge.driving ? "Test running" : "Read only";
+                            font-family: Fonts.condensed;
+                            font-weight: 600;
+                            font-size: 18px;
+                            color: badge.driving ? Palette.red : Palette.ink;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            height: root.width < 1560px ? 46px : 0px;
+            visible: root.width < 1560px;
+            background: Palette.white;
+            HorizontalLayout {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                padding-left: Sizes.space-xl;
+                padding-right: Sizes.space-xl;
+                TabBar {
+                    alignment: start;
+                }
+            }
+        }
+        Rectangle {
+            height: Sizes.rule-firm;
+            background: Palette.ink;
+        }
+        // ---- Status strip: the connection, live or simulated, and the session time
+        Rectangle {
+            height: 48px;
+            HorizontalLayout {
+                padding-left: Sizes.space-xl;
+                padding-right: Sizes.space-xl;
+                spacing: Sizes.space-l;
+                if App.simulated: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 30px;
+                        width: sim-label.preferred-width + 24px;
+                        background: Palette.ink;
+                        border-radius: Sizes.radius;
+                        sim-label := Text {
+                            text: "SIMULATED";
+                            font-family: Fonts.condensed;
+                            font-weight: 600;
+                            font-size: 16px;
+                            color: Palette.white;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                if App.replaying: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 30px;
+                        width: replay-label.preferred-width + 24px;
+                        background: Palette.ink;
+                        border-radius: Sizes.radius;
+                        replay-label := Text {
+                            text: "REPLAY";
+                            font-family: Fonts.condensed;
+                            font-weight: 600;
+                            font-size: 16px;
+                            color: Palette.white;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                if App.connected && !App.simulated && !App.replaying: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 30px;
+                        width: live-label.preferred-width + 24px;
+                        border-width: 2px;
+                        border-color: Palette.ink;
+                        border-radius: Sizes.radius;
+                        background: Palette.white;
+                        live-label := Text {
+                            text: "Live";
+                            font-family: Fonts.condensed;
+                            font-weight: 600;
+                            font-size: 16px;
+                            color: Palette.ink;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                Text {
+                    text: App.status-text;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                    color: Palette.grey;
+                    overflow: elide;
+                }
+                if App.recording: Text {
+                    text: App.record-text;
+                    vertical-alignment: center;
+                    color: Palette.ink;
+                    font-weight: 600;
+                    overflow: elide;
+                    max-width: 420px;
+                }
+                if App.connected && !App.replaying: VerticalLayout {
+                    alignment: center;
+                    Btn {
+                        text: App.recording ? "■ Stop recording" : "● Record";
+                        clicked => {
+                            App.record();
+                        }
+                    }
+                }
+                Text {
+                    text: App.session-time;
+                    vertical-alignment: center;
+                    color: Palette.grey;
+                    font-family: Fonts.mono;
+                }
+            }
+        }
+        if App.replaying: Rule { }
+        if App.replaying: ReplayBar {
+            paused: App.replay-paused;
+            finished: App.replay-finished;
+            position: App.replay-position;
+            duration: App.replay-duration;
+            marks: App.replay-marks;
+            speed-index: App.replay-speed-index;
+            speeds: App.replay-speeds;
+            time-text: App.replay-time;
+            event-text: App.replay-event;
+            play-pause => {
+                App.replay-play-pause();
+            }
+            seek(t) => {
+                App.replay-seek(t);
+            }
+            speed(i) => {
+                App.replay-speed(i);
+            }
+        }
+        Rule { }
+        if App.screen == 0: ConnectScreen {
+            vertical-stretch: 1;
+        }
+        if App.screen == 1: IdentityScreen {
+            vertical-stretch: 1;
+        }
+        if App.screen == 2: LiveScreen {
+            vertical-stretch: 1;
+            groups: App.tile-groups;
+            plausibility: App.plausibility;
+            connected: App.connected;
+            polling-note: App.polling-note;
+            view <=> App.live-view;
+            scope-lanes: App.scope-lanes;
+            scope-traces: App.scope-traces;
+            scope-axis: App.scope-axis;
+            scope-frozen: App.scope-frozen;
+            scope-window-index: App.scope-window-index;
+            scope-hover-values: App.scope-hover-values;
+            scope-hover-time: App.scope-hover-time;
+            view-changed => {
+                App.live-view-changed();
+            }
+            scope-window-chosen(i) => {
+                App.scope-window-chosen(i);
+            }
+            scope-freeze-toggled => {
+                App.scope-freeze-toggled();
+            }
+            scope-step(s) => {
+                App.scope-step(s);
+            }
+            scope-trace-toggled(r, on) => {
+                App.scope-trace-toggled(r, on);
+            }
+            scope-hover(f) => {
+                App.scope-hover(f);
+            }
+            help(n) => {
+                App.help-read(n);
+            }
+            polling => {
+                App.polling-show();
+            }
+        }
+        if App.screen == 9: KwpScreen {
+            vertical-stretch: 1;
+            families: App.kwp-families;
+            family-index <=> App.kwp-family-index;
+            ports: App.kwp-ports;
+            port-index <=> App.kwp-port-index;
+            slow-init <=> App.kwp-slow-init;
+            stage: App.kwp-stage;
+            simulated: App.kwp-simulated;
+            status: App.kwp-status;
+            stats: App.kwp-stats;
+            facts: App.kwp-facts;
+            rows: App.kwp-rows;
+            faults: App.kwp-faults;
+            fault-note: App.kwp-fault-note;
+            confirm-clear <=> App.kwp-confirm-clear;
+            tests: App.kwp-tests;
+            test-running: App.kwp-test-running;
+            test-progress: App.kwp-test-progress;
+            test-note: App.kwp-test-note;
+            test-confirm <=> App.kwp-test-confirm;
+            cylinders-uncleared: App.kwp-cylinders-uncleared;
+            cylinders-ticked <=> App.kwp-cylinders-ticked;
+            sim-engine <=> App.kwp-sim-engine;
+            test-run(i) => {
+                App.kwp-test-run(i);
+            }
+            test-stop => {
+                App.kwp-test-stop();
+            }
+            sim-engine-changed(on) => {
+                App.kwp-sim-engine-changed(on);
+            }
+            connect => {
+                App.kwp-connect();
+            }
+            disconnect => {
+                App.kwp-disconnect();
+            }
+            refresh-ports => {
+                App.kwp-refresh-ports();
+            }
+            clear-confirmed => {
+                App.kwp-clear-confirmed();
+            }
+        }
+        if App.screen == 8: WorkshopScreen {
+            vertical-stretch: 1;
+            section: App.workshop-section;
+            steps: App.ws-steps;
+            title: App.ws-title;
+            paras: App.ws-paras;
+            checks: App.ws-checks;
+            live: App.ws-live;
+            target: App.ws-target;
+            warn: App.ws-warn;
+            source: App.ws-source;
+            back-enabled: App.ws-back-enabled;
+            next-enabled: App.ws-next-enabled;
+            next-text: App.ws-next-text;
+            measures: App.ws-measures;
+            wrong: App.ws-wrong;
+            notes: App.ws-notes;
+            optional: App.ws-optional;
+            result: App.ws-result;
+            note <=> App.ws-note;
+            test-id: App.ws-test-id;
+            test-label: App.ws-test-label;
+            test-allowed: App.ws-test-allowed && App.connected && !App.test-running;
+            summary: App.ws-summary;
+            summary-counts: App.ws-summary-counts;
+            summary-lines: App.ws-summary-lines;
+            copied: App.ws-copied;
+            pin-tables: App.ws-pin-tables;
+            pin-table: App.ws-pin-table;
+            pin-title: App.ws-pin-title;
+            pins: App.ws-pins;
+            pin-query <=> App.ws-pin-query;
+            pin-detail-title: App.ws-pin-detail-title;
+            pin-detail: App.ws-pin-detail;
+            pick-section(i) => {
+                App.ws-pick-section(i);
+            }
+            go(i) => {
+                App.ws-go(i);
+            }
+            back => {
+                App.ws-back();
+            }
+            next => {
+                App.ws-next();
+            }
+            toggle-check(i) => {
+                App.ws-toggle-check(i);
+            }
+            mark(i) => {
+                App.ws-mark(i);
+            }
+            note-edited(t) => {
+                App.ws-note-edited(t);
+            }
+            run-test(id) => {
+                App.test-requested(id);
+            }
+            copy-summary => {
+                App.ws-copy-summary();
+            }
+            pick-pin-table(i) => {
+                App.ws-pick-pin-table(i);
+            }
+            pin-query-edited(t) => {
+                App.ws-pin-query-edited(t);
+            }
+            pick-pin(i) => {
+                App.ws-pick-pin(i);
+            }
+        }
+        if App.screen == 7: BothScreen {
+            vertical-stretch: 1;
+            first-name: App.header-title;
+            second-name: App.second-name;
+            first-head: App.bank-first-head;
+            second-head: App.bank-second-head;
+            f40: App.f40-mode != 0;
+            checks: App.f40-checks;
+            rows: App.bank-rows;
+        }
+        if App.screen == 6: EpromScreen {
+            vertical-stretch: 1;
+            file: App.eprom-file;
+            error: App.eprom-error;
+            findings: App.eprom-findings;
+            table: App.eprom-table;
+            map-names: App.eprom-map-names;
+            map-index: App.eprom-map-index;
+            map-title: App.eprom-map-title;
+            rpm: App.eprom-rpm;
+            rows: App.eprom-rows;
+            live-text: App.eprom-live-text;
+            open => {
+                App.eprom-open();
+            }
+            pick-map(i) => {
+                App.eprom-pick-map(i);
+            }
+        }
+        if App.screen == 5: TestsScreen {
+            vertical-stretch: 1;
+            cards: App.test-cards;
+            checks: App.test-checks;
+            info: App.tests-info;
+            allowed: App.tests-allowed;
+            summary: App.interlock-summary;
+            ready: App.interlock-ready;
+            running: App.test-running;
+            status: App.test-status;
+            status-warn: App.test-status-warn;
+            progress: App.test-progress;
+            alert: App.test-alert;
+            run(id) => {
+                App.test-requested(id);
+            }
+            help(id) => {
+                App.help-test(id);
+            }
+            abort => {
+                App.test-abort();
+            }
+            alert-dismissed => {
+                App.test-alert = false;
+            }
+        }
+        if App.screen == 4: DashScreen {
+            vertical-stretch: 1;
+            shapes: App.dash-shapes;
+            labels: App.dash-labels;
+            needles: App.dash-needles;
+            lamps: App.dash-lamps;
+            peaks: App.dash-peaks;
+            readings: App.dash-readings;
+            clock: App.session-time;
+            throttle-text: App.dash-throttle;
+            connected: App.connected;
+            night <=> App.dash-night;
+            night-changed => {
+                App.dash-night-changed();
+            }
+            reset-peaks => {
+                App.dash-reset-peaks();
+            }
+        }
+        if App.screen == 3: FaultsScreen {
+            vertical-stretch: 1;
+        }
+    }
+    }
+    if App.polling-open: PollingDialog {
+        rows: App.polling-rows;
+        cycle: App.polling-cycle;
+        afr: App.polling-afr;
+        afr-text: App.polling-afr-text;
+        toggled(i) => {
+            App.polling-toggled(i);
+        }
+        all => {
+            App.polling-all();
+        }
+        none => {
+            App.polling-none();
+        }
+        afr-preset => {
+            App.polling-afr-preset();
+        }
+        closed => {
+            App.polling-open = false;
+        }
+    }
+    if App.help-open: HelpDialog {
+        width: root.width;
+        height: root.height;
+        page: App.help-page;
+        now: App.help-now;
+        closed => {
+            App.help-open = false;
+            App.help-closed();
+        }
+    }
+    if App.confirm-open: ConfirmDialog {
+        width: root.width;
+        height: root.height;
+        confirm: App.confirm;
+        cancelled => {
+            App.confirm-open = false;
+        }
+        confirmed(cleared) => {
+            App.confirm-open = false;
+            App.test-confirmed(App.confirm.id, cleared);
+        }
+    }
+}

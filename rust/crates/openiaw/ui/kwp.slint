@@ -1,0 +1,419 @@
+// The later Marelli ECUs on KWP2000 (59M, 5AM, 5SM, MIU1, MIU G3): connect, identity, values and faults.
+
+import { ScrollView, ComboBox, CheckBox } from "std-widgets.slint";
+import { Palette, Fonts, Sizes, SectionHeading, ColumnHead, Notice, Btn, DangerBtn } from "theme.slint";
+
+export struct KwpRow {
+    label: string,
+    value: string,
+    unit: string,
+    lid: string,
+}
+
+export struct KwpFault {
+    code: string,
+    description: string,
+    state: string,
+    status: string,
+    present: bool,
+}
+
+export struct KwpFact {
+    label: string,
+    value: string,
+    mono: bool,
+}
+
+export struct KwpTestRow {
+    label: string,
+    lid: string,
+    watch: string,
+    run: string,
+    fuel: bool,
+    spark: bool,
+}
+
+export component KwpScreen inherits ScrollView {
+    in property <[string]> families;
+    in-out property <int> family-index;
+    in property <[string]> ports;
+    in-out property <int> port-index;
+    in-out property <bool> slow-init;
+    in property <int> stage;
+    in property <bool> simulated;
+    in property <string> status;
+    in property <string> stats;
+    in property <[KwpFact]> facts;
+    in property <[KwpRow]> rows;
+    in property <[KwpFault]> faults;
+    in property <string> fault-note;
+    in-out property <bool> confirm-clear;
+    in property <[KwpTestRow]> tests;
+    in property <int> test-running;
+    in property <float> test-progress;
+    in property <string> test-note;
+    in-out property <int> test-confirm;
+    // an injector test ran and the user has not yet said the cylinders are cleared
+    in property <bool> cylinders-uncleared;
+    in-out property <bool> cylinders-ticked;
+    in-out property <bool> sim-engine;
+    callback test-run(int);
+    callback test-stop();
+    callback sim-engine-changed(bool);
+    callback connect();
+    callback disconnect();
+    callback refresh-ports();
+    callback clear-confirmed();
+
+    VerticalLayout {
+        padding: Sizes.space-xl;
+        spacing: Sizes.space-m;
+        alignment: start;
+        SectionHeading {
+            title: "Later Marelli ECUs (KWP2000)";
+            caption: "The ECUs after the IAW 04 and P8 generations speak KWP2000 (ISO 14230) at 10400 baud: IAW 59M, 5AM and 5SM (Ducati, Aprilia, Guzzi) and MIU1 and MIU G3 (Guzzi). None of the Delta's ECUs do. Values, faults and the identity are read as IAWDiag reads them on these bikes.";
+        }
+        Notice {
+            kind: 0;
+            text: "Two things here change the ECU, each behind its own confirmation: Clear faults and the actuator tests. Reprogramming is not offered: the security algorithm it needs is not sourced.";
+        }
+        HorizontalLayout {
+            spacing: Sizes.space-m;
+            alignment: start;
+            ComboBox {
+                width: 380px;
+                min-height: Sizes.target-min;
+                model: root.families;
+                current-index <=> root.family-index;
+                enabled: root.stage == 0;
+            }
+            ComboBox {
+                width: 340px;
+                min-height: Sizes.target-min;
+                model: root.ports;
+                current-index <=> root.port-index;
+                enabled: root.stage == 0;
+            }
+            if root.stage == 0: Btn {
+                text: "Refresh";
+                clicked => {
+                    root.refresh-ports();
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: Sizes.space-m;
+            alignment: start;
+            CheckBox {
+                text: "5-baud wake-up (slow init) instead of fast init";
+                checked <=> root.slow-init;
+                enabled: root.stage == 0;
+            }
+            if root.stage == 0: Btn {
+                text: "Connect";
+                primary: true;
+                clicked => {
+                    root.connect();
+                }
+            }
+            if root.stage != 0: Btn {
+                text: root.stage == 1 ? "Cancel" : "Disconnect";
+                clicked => {
+                    root.disconnect();
+                }
+            }
+            if root.simulated && root.stage != 0: Rectangle {
+                background: Palette.ink;
+                border-radius: 4px;
+                width: sim-label.preferred-width + 20px;
+                sim-label := Text {
+                    text: "SIMULATED";
+                    color: Palette.white;
+                    font-family: Fonts.condensed;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                text: root.status;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                color: Palette.ink;
+            }
+        }
+        if root.facts.length > 0: VerticalLayout {
+            spacing: 2px;
+            ColumnHead {
+                text: "Identification";
+            }
+            for f in root.facts: HorizontalLayout {
+                spacing: Sizes.space-m;
+                padding-top: 3px;
+                padding-bottom: 3px;
+                Text {
+                    width: 220px;
+                    text: f.label;
+                    color: Palette.grey;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: f.value;
+                    wrap: word-wrap;
+                    font-family: f.mono ? Fonts.mono : Fonts.sans;
+                    color: Palette.ink;
+                }
+            }
+        }
+        if root.rows.length > 0: VerticalLayout {
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: Sizes.space-m;
+                ColumnHead {
+                    width: 260px;
+                    text: "Value";
+                }
+                ColumnHead {
+                    width: 260px;
+                    text: "Reading";
+                }
+                ColumnHead {
+                    text: "Local identifier";
+                }
+            }
+            for r in root.rows: VerticalLayout {
+                HorizontalLayout {
+                    spacing: Sizes.space-m;
+                    padding-top: 4px;
+                    padding-bottom: 4px;
+                    Text {
+                        width: 260px;
+                        text: r.label;
+                        color: Palette.ink;
+                    }
+                    Text {
+                        width: 260px;
+                        text: r.value + (r.unit == "" || r.value == "--" ? "" : " " + r.unit);
+                        font-family: Fonts.mono;
+                        color: r.value == "--" ? Palette.grey : Palette.ink;
+                    }
+                    Text {
+                        text: r.lid;
+                        font-family: Fonts.mono;
+                        color: Palette.grey;
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Palette.hairline-light;
+                }
+            }
+            Text {
+                text: root.stats + ". A value with no unit is shown as the ECU sends it: IAWDiag gives it no scale.";
+                color: Palette.grey;
+                wrap: word-wrap;
+            }
+        }
+        if root.stage == 2: VerticalLayout {
+            spacing: Sizes.space-s;
+            ColumnHead {
+                text: "Fault memory";
+            }
+            if root.faults.length == 0: Text {
+                text: "No faults stored.";
+                color: Palette.ink;
+            }
+            for f in root.faults: HorizontalLayout {
+                spacing: Sizes.space-m;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                Text {
+                    width: 80px;
+                    text: f.code;
+                    font-family: Fonts.mono;
+                    font-weight: 600;
+                    color: f.present ? Palette.red : Palette.ink;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: f.description;
+                    wrap: word-wrap;
+                    color: Palette.ink;
+                }
+                Text {
+                    width: 200px;
+                    text: f.state;
+                    color: Palette.ink;
+                }
+                Text {
+                    width: 110px;
+                    text: f.status;
+                    font-family: Fonts.mono;
+                    color: Palette.grey;
+                }
+            }
+            if root.fault-note != "": Text {
+                text: root.fault-note;
+                wrap: word-wrap;
+                color: Palette.ink;
+            }
+            if !root.confirm-clear: HorizontalLayout {
+                alignment: start;
+                DangerBtn {
+                    text: "Clear faults";
+                    clicked => {
+                        root.confirm-clear = true;
+                    }
+                }
+            }
+            if root.confirm-clear: Rectangle {
+                border-width: 2px;
+                border-color: Palette.red;
+                border-radius: Sizes.radius;
+                VerticalLayout {
+                    padding: Sizes.space-m;
+                    spacing: Sizes.space-s;
+                    Text {
+                        text: "Clear the ECU's fault memory? This sends ClearDiagnosticInformation (14 FF 00) and cannot be undone: the stored codes are gone, so note them first. Afterwards turn the ignition off and on.";
+                        wrap: word-wrap;
+                        color: Palette.ink;
+                    }
+                    HorizontalLayout {
+                        spacing: Sizes.space-m;
+                        alignment: start;
+                        Btn {
+                            text: "Cancel";
+                            clicked => {
+                                root.confirm-clear = false;
+                            }
+                        }
+                        DangerBtn {
+                            text: "Clear the fault memory";
+                            clicked => {
+                                root.clear-confirmed();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if root.stage == 2: VerticalLayout {
+            spacing: Sizes.space-s;
+            ColumnHead {
+                text: "Actuator tests";
+            }
+            Text {
+                text: "As IAWDiag drives them: InputOutputControlByLocalIdentifier 30 (identifier) 07 starts an output and 30 (identifier) 00 hands it back to the ECU. A test runs only with the engine stopped (three fresh zero-rpm readings), for the time shown; it stops at once if the engine turns or you press Stop, and the ECU must confirm the stop.";
+                wrap: word-wrap;
+                color: Palette.grey;
+            }
+            if root.simulated: CheckBox {
+                text: "Simulator: engine running (untick to try the tests)";
+                checked <=> root.sim-engine;
+                toggled => {
+                    root.sim-engine-changed(self.checked);
+                }
+            }
+            for t[i] in root.tests: VerticalLayout {
+                HorizontalLayout {
+                    spacing: Sizes.space-m;
+                    padding-top: 3px;
+                    padding-bottom: 3px;
+                    Text {
+                        width: 240px;
+                        text: t.label;
+                        color: Palette.ink;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        width: 90px;
+                        text: t.lid;
+                        font-family: Fonts.mono;
+                        color: Palette.grey;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        width: 50px;
+                        text: t.run;
+                        color: Palette.grey;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.test-running == i ? "Running" : "";
+                        font-weight: 600;
+                        color: Palette.red;
+                        vertical-alignment: center;
+                    }
+                    if root.test-running == i: DangerBtn {
+                        text: "Stop";
+                        clicked => {
+                            root.test-stop();
+                        }
+                    }
+                    if root.test-running != i: Btn {
+                        text: "Run";
+                        enabled: root.test-running < 0 && root.test-confirm < 0;
+                        clicked => {
+                            root.test-confirm = i;
+                        }
+                    }
+                }
+                if root.test-confirm == i: Rectangle {
+                    border-width: 2px;
+                    border-color: Palette.red;
+                    border-radius: Sizes.radius;
+                    VerticalLayout {
+                        padding: Sizes.space-m;
+                        spacing: Sizes.space-s;
+                        Text {
+                            text: "Run " + t.label + " for " + t.run + "? Engine stopped, ignition on, in neutral. Watch for " + t.watch + "." + (t.fuel ? " This puts fuel into the cylinder: crank the engine with the ignition off (fuel pump fuse out) before starting it again." : "");
+                            wrap: word-wrap;
+                            color: Palette.ink;
+                        }
+                        if t.spark && root.cylinders-uncleared: CheckBox {
+                            text: "The cylinders are cleared: I cranked the engine with the fuel pump fuse out after the injector test";
+                            checked <=> root.cylinders-ticked;
+                        }
+                        HorizontalLayout {
+                            spacing: Sizes.space-m;
+                            alignment: start;
+                            Btn {
+                                text: "Cancel";
+                                clicked => {
+                                    root.test-confirm = -1;
+                                }
+                            }
+                            DangerBtn {
+                                text: "Run the test";
+                                enabled: !(t.spark && root.cylinders-uncleared) || root.cylinders-ticked;
+                                clicked => {
+                                    root.test-run(i);
+                                }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Palette.hairline-light;
+                }
+            }
+            if root.test-running >= 0: Rectangle {
+                height: 6px;
+                background: Palette.hairline-light;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * root.test-progress;
+                    background: Palette.red;
+                }
+            }
+            if root.test-note != "": Text {
+                text: root.test-note;
+                wrap: word-wrap;
+                font-weight: root.test-note.character-count > 0 && root.test-running < 0 ? 600 : 400;
+                color: Palette.ink;
+            }
+        }
+    }
+}

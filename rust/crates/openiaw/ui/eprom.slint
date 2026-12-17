@@ -1,0 +1,228 @@
+// The EPROM screen: an image read from a file (nothing is read from or written to the ECU). It names the ECU from
+// its read table, lists the table, and shows the injection and ignition maps with the axes read from the ROM. While
+// a session runs, the 2 x 2 block of cells the engine is in now is outlined.
+
+import { ScrollView } from "std-widgets.slint";
+import { Palette, Fonts, Sizes, SectionHeading, ColumnHead, Btn, Chip, Notice } from "theme.slint";
+
+export struct MapCell {
+    text: string,
+    // 0 for the lowest value in the map, 1 for the highest
+    shade: float,
+    // in the 2 x 2 block the engine is in now
+    live: bool,
+}
+
+export struct MapRow {
+    label: string,
+    cells: [MapCell],
+}
+
+export struct TableLine {
+    cmd: string,
+    ram: string,
+    reads: string,
+    compared: string,
+}
+
+component MapGrid inherits VerticalLayout {
+    in property <[string]> rpm;
+    in property <[MapRow]> rows;
+    property <length> cell-w: 48px;
+    property <length> label-w: 60px;
+    spacing: 0px;
+    HorizontalLayout {
+        spacing: 0px;
+        Text {
+            width: root.label-w;
+            text: "bar \\ rpm";
+            font-family: Fonts.condensed;
+            font-size: Sizes.caption;
+            color: Palette.grey;
+            vertical-alignment: bottom;
+        }
+        for r in root.rpm: Text {
+            width: root.cell-w;
+            text: r;
+            font-family: Fonts.mono;
+            font-size: Sizes.caption;
+            color: Palette.grey;
+            horizontal-alignment: right;
+        }
+    }
+    Rectangle {
+        height: 4px;
+    }
+    for row in root.rows: HorizontalLayout {
+        spacing: 0px;
+        Text {
+            width: root.label-w;
+            text: row.label;
+            font-family: Fonts.mono;
+            font-size: Sizes.caption;
+            color: Palette.grey;
+            vertical-alignment: center;
+        }
+        for cell in row.cells: Rectangle {
+            width: root.cell-w;
+            height: 26px;
+            background: Palette.white.mix(Palette.hairline, 1 - cell.shade * 0.85);
+            border-width: cell.live ? 2px : 0px;
+            border-color: Palette.ink;
+            Text {
+                x: 0;
+                width: parent.width - 6px;
+                text: cell.text;
+                font-family: Fonts.mono;
+                font-size: Sizes.caption;
+                font-weight: cell.live ? 700 : 400;
+                color: Palette.ink;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+export component EpromScreen inherits ScrollView {
+    in property <string> file;
+    in property <[string]> findings;
+    in property <[TableLine]> table;
+    in property <[string]> map-names;
+    in property <int> map-index;
+    in property <string> map-title;
+    in property <[string]> rpm;
+    in property <[MapRow]> rows;
+    in property <string> live-text;
+    in property <string> error;
+    callback open();
+    callback pick-map(int);
+
+    VerticalLayout {
+        padding: Sizes.space-xl;
+        spacing: Sizes.space-m;
+        alignment: start;
+        SectionHeading {
+            title: "EPROM image";
+            caption: "Reads an EPROM image from a file: the ECU it was made for, its read table, and the injection and ignition maps with the axes from the ROM itself. Nothing is read from or written to the ECU, and nothing here judges the file.";
+        }
+        HorizontalLayout {
+            spacing: Sizes.space-m;
+            alignment: start;
+            Btn {
+                text: "Open an EPROM image (.bin)";
+                primary: root.file == "";
+                clicked => {
+                    root.open();
+                }
+            }
+            Text {
+                text: root.file;
+                vertical-alignment: center;
+                color: Palette.ink;
+            }
+        }
+        if root.error != "": Notice {
+            kind: 1;
+            text: root.error;
+        }
+        if root.file == "" && root.error == "": Text {
+            text: "No image loaded. An image is a .bin file of 8, 16, 32 or 64 KB, read from the chip with an EPROM reader.";
+            wrap: word-wrap;
+            color: Palette.grey;
+        }
+        if root.file != "": VerticalLayout {
+            spacing: Sizes.space-xl;
+            // ---- the maps
+            VerticalLayout {
+                spacing: Sizes.space-s;
+                alignment: start;
+                if root.map-names.length == 0: Text {
+                    text: "No known map layout in this image, so no maps are shown.";
+                    color: Palette.grey;
+                }
+                if root.map-names.length > 0: HorizontalLayout {
+                    spacing: Sizes.space-s;
+                    alignment: start;
+                    for name[i] in root.map-names: Chip {
+                        text: name;
+                        key: name;
+                        selected: i == root.map-index;
+                        clicked => {
+                            root.pick-map(i);
+                        }
+                    }
+                }
+                if root.map-names.length > 0: Text {
+                    text: root.map-title;
+                    font-family: Fonts.condensed;
+                    font-weight: 600;
+                    font-size: Sizes.section-heading;
+                    color: Palette.ink;
+                }
+                if root.map-names.length > 0: Text {
+                    text: root.live-text;
+                    color: Palette.grey;
+                    wrap: word-wrap;
+                }
+                if root.map-names.length > 0: MapGrid {
+                    rpm: root.rpm;
+                    rows: root.rows;
+                }
+            }
+            // ---- about the image, and its read table
+            VerticalLayout {
+                spacing: Sizes.space-s;
+                alignment: start;
+                ColumnHead {
+                    text: "About this image";
+                }
+                for line in root.findings: Text {
+                    text: line;
+                    wrap: word-wrap;
+                    color: Palette.ink;
+                }
+                Rectangle {
+                    height: Sizes.space-m;
+                }
+                if root.table.length > 0: ColumnHead {
+                    text: "Read table: command, RAM address, reads";
+                }
+                for t in root.table: VerticalLayout {
+                    HorizontalLayout {
+                        spacing: Sizes.space-s;
+                        padding-top: 2px;
+                        padding-bottom: 2px;
+                        Text {
+                            width: 44px;
+                            text: t.cmd;
+                            font-family: Fonts.mono;
+                            color: Palette.ink;
+                        }
+                        Text {
+                            width: 60px;
+                            text: t.ram;
+                            font-family: Fonts.mono;
+                            color: Palette.ink;
+                        }
+                        Text {
+                            width: 320px;
+                            text: t.reads;
+                            color: Palette.ink;
+                            overflow: elide;
+                        }
+                        if t.compared != "": Text {
+                            text: t.compared;
+                            color: Palette.grey;
+                            font-weight: t.compared == "as stock 90K-9B" ? 400 : 600;
+                        }
+                    }
+                    Rectangle {
+                        height: 1px;
+                        background: Palette.hairline-light;
+                    }
+                }
+            }
+        }
+    }
+}

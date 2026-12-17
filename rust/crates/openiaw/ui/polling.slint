@@ -1,0 +1,170 @@
+// Which values are read from the ECU, and the AFR tuning preset (the former Python version's Polling window).
+
+import { ScrollView, CheckBox } from "std-widgets.slint";
+import { Palette, Fonts, Sizes, Btn, ColumnHead } from "theme.slint";
+
+export struct PollRow {
+    // the group heading, on the first row of each group only
+    group: string,
+    label: string,
+    checked: bool,
+    always: bool,
+    rate: string,
+}
+
+export component PollingDialog inherits Rectangle {
+    in property <[PollRow]> rows;
+    in property <string> cycle;
+    in property <bool> afr;
+    in property <string> afr-text;
+    callback toggled(int);
+    callback all();
+    callback none();
+    callback afr-preset();
+    callback closed();
+    background: #1A1F2499;
+    TouchArea {
+        clicked => {
+            root.closed();
+        }
+    }
+    Rectangle {
+        width: Math.min(560px, root.width - 48px);
+        height: root.height - 96px;
+        background: Palette.white;
+        border-radius: Sizes.radius;
+        clip: true;
+        TouchArea { }
+        VerticalLayout {
+            Rectangle {
+                height: 44px;
+                background: Palette.ink;
+                HorizontalLayout {
+                    padding-left: Sizes.space-l;
+                    padding-right: Sizes.space-s;
+                    Text {
+                        text: "Polling";
+                        font-family: Fonts.condensed;
+                        font-weight: 600;
+                        font-size: 19px;
+                        color: Palette.white;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Rectangle {
+                        width: 40px;
+                        Text {
+                            text: "×";
+                            font-size: 24px;
+                            color: Palette.white;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.closed();
+                            }
+                        }
+                    }
+                }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: Sizes.space-l;
+                    spacing: 2px;
+                    alignment: start;
+                    Text {
+                        text: "Read these values from the ECU";
+                        font-family: Fonts.condensed;
+                        font-weight: 600;
+                        font-size: 17px;
+                        color: Palette.ink;
+                    }
+                    Text {
+                        text: "Fewer values: each cycle of reads is shorter, and the ones left move up to faster refresh when there is room, so each updates more often. Engine speed and the battery are always read: the test interlock and the low-battery warning need them.";
+                        wrap: word-wrap;
+                        color: Palette.grey;
+                    }
+                    for r[i] in root.rows: VerticalLayout {
+                        if r.group != "": VerticalLayout {
+                            padding-top: Sizes.space-m;
+                            ColumnHead {
+                                text: r.group;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Sizes.space-m;
+                            CheckBox {
+                                width: 260px;
+                                text: r.label;
+                                checked: r.checked;
+                                enabled: !r.always;
+                                toggled => {
+                                    root.toggled(i);
+                                }
+                            }
+                            Text {
+                                text: r.rate;
+                                color: r.rate == "not read" ? Palette.grey : Palette.ink;
+                                font-family: Fonts.mono;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        padding-top: Sizes.space-m;
+                        Text {
+                            text: root.cycle;
+                            wrap: word-wrap;
+                            color: Palette.grey;
+                        }
+                    }
+                    if root.afr-text != "": Text {
+                        text: root.afr-text;
+                        wrap: word-wrap;
+                        color: Palette.ink;
+                    }
+                }
+            }
+            Rectangle {
+                height: 1px;
+                background: Palette.hairline-light;
+            }
+            HorizontalLayout {
+                padding: Sizes.space-m;
+                spacing: Sizes.space-s;
+                Btn {
+                    text: "All";
+                    clicked => {
+                        root.all();
+                    }
+                }
+                Btn {
+                    text: "Only the always-read ones";
+                    clicked => {
+                        root.none();
+                    }
+                }
+                Btn {
+                    text: "AFR tuning";
+                    primary: root.afr;
+                    clicked => {
+                        root.afr-preset();
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                Btn {
+                    text: "Close";
+                    primary: true;
+                    clicked => {
+                        root.closed();
+                    }
+                }
+            }
+        }
+    }
+}

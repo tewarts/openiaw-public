@@ -1,0 +1,369 @@
+// Actions that change the car: the actuator tests the identified ECU offers. Every test is a red outlined button
+// with the lock symbol (design language, rule 2), and asks for confirmation first (rule 3). The checklist shows
+// the interlock as it stands, from the live data; the runner (iaw-core/src/actuator.rs) checks everything again
+// itself the moment a test is requested: this list informs, it does not decide.
+
+import { HelpMark } from "help.slint";
+import { ScrollView, CheckBox } from "std-widgets.slint";
+import { Palette, Fonts, Sizes, Mark, ColumnHead, SectionHeading, Btn, Notice, DangerBtn, DangerNotice, MarksLegend } from "theme.slint";
+
+export struct TestCard {
+    id: string,
+    label: string,
+    duration: string,
+    text: string,
+    confirmed: bool,
+    button: string,
+    // the text is a warning (cylinders not cleared)
+    blocked: bool,
+}
+
+export struct Check {
+    text: string,
+    // 0 passes, 1 passes with a warning, 2 refuses
+    kind: int,
+}
+
+// What the confirmation dialog shows for the test asked for.
+export struct Confirm {
+    id: string,
+    title: string,
+    ecu: string,
+    what: string,
+    undo: string,
+    preconditions: string,
+    battery: string,
+    warning: string,
+    bytes: string,
+    ending: string,
+    needs-cylinders: bool,
+    recording: string,
+}
+
+component CheckLine inherits HorizontalLayout {
+    in property <Check> check;
+    spacing: Sizes.space-s;
+    Text {
+        width: 18px;
+        text: root.check.kind == 0 ? "✓" : root.check.kind == 1 ? "!" : "✕";
+        font-weight: 600;
+        font-size: Sizes.body;
+        color: root.check.kind == 2 ? Palette.red : Palette.ink;
+    }
+    Text {
+        horizontal-stretch: 1;
+        text: root.check.text;
+        wrap: word-wrap;
+        font-weight: root.check.kind == 2 ? 600 : 400;
+        color: root.check.kind == 0 ? Palette.ink : Palette.ink;
+    }
+}
+
+component Card inherits Rectangle {
+    in property <TestCard> card;
+    in property <bool> enabled;
+    callback run(string);
+    callback help(string);
+    background: Palette.white;
+    border-width: 1px;
+    border-color: Palette.hairline;
+    border-radius: Sizes.radius;
+    VerticalLayout {
+        padding: Sizes.space-m;
+        spacing: Sizes.space-s;
+        HorizontalLayout {
+            spacing: Sizes.space-s;
+            VerticalLayout {
+                alignment: center;
+                Mark {
+                    confirmed: root.card.confirmed;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: root.card.label;
+                    font-family: Fonts.condensed;
+                    font-weight: 600;
+                    font-size: Sizes.section-heading;
+                    color: Palette.ink;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.card.duration;
+                    font-size: Sizes.caption;
+                    color: Palette.grey;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                HelpMark {
+                    clicked => {
+                        root.help(root.card.id);
+                    }
+                }
+            }
+            DangerBtn {
+                text: root.card.button;
+                key: root.card.id;
+                enabled: root.enabled;
+                clicked => {
+                    root.run(root.card.id);
+                }
+            }
+        }
+        if root.card.text != "": Text {
+            text: root.card.text;
+            wrap: word-wrap;
+            font-size: Sizes.caption;
+            font-weight: root.card.blocked ? 600 : 400;
+            color: root.card.blocked ? Palette.ink : Palette.grey;
+        }
+    }
+}
+
+export component TestsScreen inherits ScrollView {
+    in property <[TestCard]> cards;
+    in property <[Check]> checks;
+    in property <string> info;
+    in property <bool> allowed;
+    in property <string> summary;
+    in property <bool> ready;
+    in property <bool> running;
+    in property <string> status;
+    in property <bool> status-warn;
+    in property <float> progress;
+    in property <bool> alert;
+    callback run(string);
+    callback help(string);
+    callback abort();
+    callback alert-dismissed();
+
+    VerticalLayout {
+        padding: Sizes.space-xl;
+        spacing: Sizes.space-m;
+        alignment: start;
+        SectionHeading {
+            title: "Actions that change the car";
+            caption: "Actuator tests drive real parts of the car: the fuel pump, injectors, coil and valves. The engine must be stopped with the ignition on. Each test asks you to confirm first, and Abort stops it at once.";
+        }
+        if root.alert: DangerNotice {
+            title: "Switch the ignition off now";
+            text: "The ECU did not confirm that the test stopped, so it may still be driving the part. Turn the key to off, then check the result below.";
+        }
+        if root.alert: HorizontalLayout {
+            alignment: start;
+            Btn {
+                text: "The ignition is off";
+                clicked => {
+                    root.alert-dismissed();
+                }
+            }
+        }
+        if root.info != "": Notice {
+            kind: root.allowed ? 0 : 1;
+            text: root.info;
+        }
+        HorizontalLayout {
+            spacing: Sizes.space-xl;
+            // ---- the interlock as it stands
+            VerticalLayout {
+                width: 300px;
+                spacing: Sizes.space-s;
+                alignment: start;
+                ColumnHead {
+                    text: "Before any test is sent";
+                }
+                Text {
+                    text: root.summary;
+                    wrap: word-wrap;
+                    font-weight: 600;
+                    color: root.ready ? Palette.ink : Palette.grey;
+                }
+                for c in root.checks: CheckLine {
+                    check: c;
+                }
+                Text {
+                    text: "Checked again the moment you start a test. Abort, a timeout, a bad echo, Disconnect and closing the program all send 0xFF.";
+                    wrap: word-wrap;
+                    font-size: Sizes.caption;
+                    color: Palette.grey;
+                }
+            }
+            // ---- the run panel and the tests
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Sizes.space-m;
+                alignment: start;
+                Rectangle {
+                    background: Palette.white;
+                    border-width: root.status-warn ? 2px : 1px;
+                    border-color: root.status-warn ? Palette.ink : Palette.hairline;
+                    border-radius: Sizes.radius;
+                    VerticalLayout {
+                        padding: Sizes.space-m;
+                        spacing: Sizes.space-s;
+                        Text {
+                            text: root.status;
+                            wrap: word-wrap;
+                            font-weight: root.status-warn ? 600 : 400;
+                            color: Palette.ink;
+                        }
+                        HorizontalLayout {
+                            spacing: Sizes.space-m;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Rectangle {
+                                    height: 10px;
+                                    background: Palette.row-note;
+                                    border-radius: 2px;
+                                    Rectangle {
+                                        x: 0;
+                                        width: parent.width * Math.clamp(root.progress, 0, 1);
+                                        background: Palette.ink;
+                                        border-radius: 2px;
+                                    }
+                                }
+                            }
+                            // stopping a test is the safe way: the solid, main button while one runs
+                            Btn {
+                                text: "Abort (sends 0xFF)";
+                                primary: root.running;
+                                enabled: root.running;
+                                clicked => {
+                                    root.abort();
+                                }
+                            }
+                        }
+                    }
+                }
+                for card[i] in root.cards: Card {
+                    card: card;
+                    enabled: root.allowed && !root.running;
+                    run(id) => {
+                        root.run(id);
+                    }
+                    help(id) => {
+                        root.help(id);
+                    }
+                }
+                if root.cards.length > 0: MarksLegend { }
+            }
+        }
+    }
+}
+
+// The confirmation before any change to the car (design language, rule 3).
+export component ConfirmDialog inherits Rectangle {
+    in property <Confirm> confirm;
+    callback cancelled();
+    callback confirmed(bool);
+    property <bool> understood;
+    property <bool> cleared;
+    // a fresh dialog starts unticked
+    changed confirm => {
+        self.understood = false;
+        self.cleared = false;
+    }
+    background: #1A1F2499;
+    // the backdrop takes the pointer: nothing behind the dialog can be pressed
+    TouchArea { }
+    Rectangle {
+        width: Math.min(680px, root.width - 48px);
+        height: Math.min(box.preferred-height, root.height - 48px);
+        background: Palette.white;
+        border-radius: Sizes.radius;
+        clip: true;
+        box := VerticalLayout {
+            Rectangle {
+                height: 40px;
+                background: Palette.red;
+                HorizontalLayout {
+                    padding-left: Sizes.space-l;
+                    Text {
+                        text: "This changes the car";
+                        font-family: Fonts.condensed;
+                        font-weight: 600;
+                        font-size: 19px;
+                        color: Palette.white;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            VerticalLayout {
+                padding: Sizes.space-l;
+                spacing: Sizes.space-m;
+                Text {
+                    text: root.confirm.title;
+                    font-family: Fonts.condensed;
+                    font-weight: 600;
+                    font-size: Sizes.screen-title;
+                    color: Palette.ink;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.confirm.ecu;
+                    color: Palette.grey;
+                    wrap: word-wrap;
+                }
+                for line in [
+                    { label: "What it does", value: root.confirm.what },
+                    { label: "Can it be undone", value: root.confirm.undo },
+                    { label: "Before you start", value: root.confirm.preconditions },
+                    { label: "Battery now", value: root.confirm.battery },
+                    { label: "Sent to the ECU", value: root.confirm.bytes },
+                    { label: "How it ends", value: root.confirm.ending },
+                    { label: "Recording", value: root.confirm.recording },
+                ]: HorizontalLayout {
+                    spacing: Sizes.space-m;
+                    Text {
+                        width: 150px;
+                        text: line.label;
+                        font-family: Fonts.condensed;
+                        font-size: Sizes.column-head;
+                        color: Palette.grey;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: line.value;
+                        wrap: word-wrap;
+                        color: Palette.ink;
+                        font-family: line.label == "Sent to the ECU" ? Fonts.mono : Fonts.sans;
+                    }
+                }
+                if root.confirm.warning != "": DangerNotice {
+                    title: "Warning";
+                    text: root.confirm.warning;
+                }
+                if root.confirm.needs-cylinders: CheckBox {
+                    text: "The cylinders have been cleared since the injector test (fuel pump fuse out, engine cranked with the throttle held wide open, fuse refitted).";
+                    checked <=> root.cleared;
+                }
+                CheckBox {
+                    text: "I have read this, and the car is safe to test.";
+                    checked <=> root.understood;
+                }
+                HorizontalLayout {
+                    spacing: Sizes.space-m;
+                    alignment: end;
+                    DangerBtn {
+                        text: "Run the test";
+                        enabled: root.understood && (root.cleared || !root.confirm.needs-cylinders);
+                        clicked => {
+                            root.confirmed(root.cleared);
+                        }
+                    }
+                    Btn {
+                        text: "Cancel";
+                        primary: true;
+                        clicked => {
+                            root.cancelled();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

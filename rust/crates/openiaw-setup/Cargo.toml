@@ -1,0 +1,14 @@
+[package]
+name = "openiaw-setup"
+description = "The OpenIAW installer: one file that carries the programs and installs them for the current user"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "openiaw-setup"
+path = "src/main.rs"
+
+[dependencies]
+rfd = { version = "0.15", default-features = false }

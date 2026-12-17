@@ -1,0 +1,20 @@
+[package]
+name = "iaw-bench"
+description = "The bench tools: the bench gate, the ROM simulator bridge and the pin 8 burst decoder"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "iaw-bench"
+path = "src/main.rs"
+
+[dependencies]
+iaw-core.workspace = true
+iaw-sim.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# Ctrl+C during a test sends the stop byte instead of killing the program
+ctrlc = "3"

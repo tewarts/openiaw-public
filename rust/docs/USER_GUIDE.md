@@ -1,0 +1,164 @@
+# OpenIAW user guide
+
+OpenIAW reads and tests the Weber-Marelli IAW engine ECUs of the Lancia Delta Integrale (8v, 8v Kat, 16v, Evo 1 on
+the early IAW; Evo 2 on the P8), the Ferrari F40's two IAW 04F ECUs, and on its KWP2000 screen the later Marelli
+ECUs (IAW 59M, 5AM, 5SM, MIU1, MIU G3). This guide is for version 0.1.
+
+The rule behind everything it does: **the ECU is identified only from what the ECU itself sends**, values are
+scaled with the factory tester's own formulas, and anything that changes the car goes through one interlocked
+path and asks first.
+
+## Installing
+
+Run `OpenIAW-0.1.0-setup.exe`. It installs for your Windows user only (no administrator rights), in
+`%LOCALAPPDATA%\Programs\OpenIAW`, with a Start menu entry, and appears in Settings > Apps, where it can be removed.
+Or unpack the zip anywhere and run `openiaw.exe`: it needs nothing else.
+
+Settings and recordings live outside the program folder, so an update or a removal keeps them:
+
+| What | Where |
+| --- | --- |
+| Recordings | `Documents\OpenIAW recordings` |
+| Car profile, preferences (the last lead, the polling choice, the scope) | `%USERPROFILE%\.marelli_iaw` |
+| Bench gate reports | `bench_reports` in the folder it was run from |
+
+## What you need for a car
+
+- An FTDI FT232R "KKL" lead (VAG-COM 409.1 type). FTDI chips give the exact 7812.5 and 5000 baud the ECU uses.
+  **Set the lead's latency timer to 1 ms** once: Device Manager > Ports (COM & LPT) > the lead's USB Serial Port >
+  Properties > Port Settings > Advanced > Latency Timer. At the 16 ms default every read takes about 30 ms and
+  more engine-speed readings are missed with the engine running.
+- A Fiat 3-pin diagnostic socket to OBD adaptor. ECU pins 8 and 27 are the tester line, pin 11 is ground.
+- 12 V for the lead. **The 3-pin socket has no +12 V**, so feed the lead's OBD pin 16 (a cigarette-lighter lead is
+  usual). Without it the lead's K-line side is dead.
+
+Before the first connection press **Check the lead** on the Connect screen. It sends only `0x00`, which every
+IAW ignores, and says whether the lead echoes (a single-wire K-line lead does; both kinds work) and how fast the
+adapter answers.
+
+## Connecting
+
+1. On the **Connect** screen pick the lead's COM port in **Lead or simulator**.
+2. **Ignition OFF, press Connect, ignition ON** within 10 seconds.
+3. At key-on the ECU sends its six-byte ID frame once, for example `55 B3 80 AD 08 3D`: Delta Integrale 16v,
+   WH4W.08 90K-9B. The Evo 2 (P8) sends none and is asked for its identity instead.
+
+| Result | What you can do |
+| --- | --- |
+| **Identified** from its own frame | Everything that ECU has: values, faults, tests |
+| **Family only** (a known family, an unknown code) | Read only |
+| **No valid frame** | The screen lists what to check. Try again, or use Skip ISO |
+| **Skip ISO** (the engine is already running, so no frame can come) | Pick the ECU by hand; read only |
+
+A frame that fails the parity and checksum rule is shown as rejected and never used.
+
+## The screens
+
+- **Identification:** the frame, family, variant and its features, the lead type and link statistics, and the
+  car profile (VIN, engine, chip, injectors, MAP sensor, notes), which is written into every recording.
+  **Copy identity** puts the page on the clipboard.
+- **Live values:** tiles in three groups (Engine, Mixture, Temperatures and electrical). Each shows the value, the
+  sensor's signal voltage where it is known, and a trend over the last 10 or 20 s. `--` means no fresh reply; a
+  tinted tile with a firm border looks implausible for its sensor (the ECU decides faults; this is only a hint).
+  **Scope** shows picked values in lanes with their own scales over 10-120 s, with **Freeze**, stepping and the
+  values under the pointer. **Polling…** chooses which values are read: fewer values come round more often; the
+  AFR preset is made for mixture tuning.
+- **Dashboard:** the Delta's cluster (throttle, boost, rev counter, volts, injection time, coolant), the warning
+  lamps, red peak markers (the trip knob resets them) and a night mode.
+- **Fault memory:** a fault shows only after three matching reads (the factory tester's rule), with its cause and help. The ECU's status bits
+  are listed apart from the faults.
+- **Workshop:** the workshop manual's idle set-up and wiring and sensor checks, step by step with the live values
+  for each step, and the 35-pin reference for the Delta, the F40 and the IAW 06/08/16/18.
+- **EPROM:** open a chip image (.bin). It names the ECU from its read table, compares the table with the stock
+  90K-9B, and shows the injection and ignition maps with their axes; while connected, the cells the engine is in
+  are outlined. It reports what is in the file and judges nothing.
+- **KWP2000:** the later Marelli ECUs (below).
+- The **?** on every value and test says what it is, what to expect, where each figure comes from, and works the
+  latest reading through from the ECU's reply.
+
+## Actuator tests (early IAW and P8)
+
+The red **Actions that change the car** button in the header opens the tests. A test starts only when:
+
+- the ECU was identified from its own frame (never on Skip ISO or Family only);
+- the engine is stopped: five fresh readings of 0 rpm;
+- the battery reads 11 V or more;
+- the link has been clean (no timeout, no bad echo) for 3 s;
+- after an injector test, you have confirmed the cylinders were cleared before any ignition test.
+
+Each test shows the exact bytes and asks first. The ECU runs the output on its own timer and reports the end.
+**Abort**, a timeout, a bad echo and closing the program all send `0xFF`. If the lead is pulled mid-test,
+the screen says so and tells you to switch the ignition off; the ECU ends the test by itself.
+
+## Two ECUs (Ferrari F40, 288 GTO)
+
+Plug a second lead into the other ECU's socket and connect it under **A second ECU** on the Connect screen,
+before the ignition goes on, as with the first. The second ECU is read only. The **Both ECUs** screen shows the
+two side by side; say which bank the first lead is on and it runs the throttle sync, plenum and thermal checks
+between the banks.
+
+## KWP2000 ECUs (59M, 5AM, 5SM, MIU1, MIU G3)
+
+On the **KWP2000** screen pick the family and the lead and press **Connect** with the ignition on (fast init; tick
+the 5-baud wake-up if the ECU does not answer). It reads the identification, the values of that family's map and
+the fault list. **Clear faults** asks first and sends `14 FF 00`; switch the ignition off and on afterwards.
+
+**Actuator tests** (as IAWDiag drives them, `30 identifier 07` to start, `30 identifier 00` to stop): each needs
+three fresh 0 rpm readings, runs for the time shown (1 s for an injector, 3-5 s for the rest), stops at once if
+the engine turns or you press **Stop**, and needs the ECU to confirm the stop. If it does not, the screen tells you
+to switch the ignition off. An injector test puts fuel in the cylinder: crank with the ignition off (fuel pump fuse
+out) before starting the engine. After one, a coil test asks you to tick that the cylinders are cleared, until you
+do, even after reconnecting. A test also stops if the engine speed cannot be read.
+
+Reprogramming is not offered: the security key it needs is not known.
+
+## Recording and replay
+
+**Record** in the status bar writes the session to `Documents\OpenIAW recordings` as CSV (the same v5 format the
+Python version wrote, so old recordings replay). Tests and gaps are written as events. The Connect screen lists
+the recordings; a replay drives every screen as if live, with pause, 0.25x-16x, and a timeline to click or drag,
+marked at each event. Space pauses, Left and Right step (Shift for 10 s). Nothing is sent during a replay.
+
+## Simulators (no car needed)
+
+Every screen can be tried without a car. Pick one in **Lead or simulator**:
+
+- **The bench simulators** (Integrale 16v, 8v Kat, Evo 2): the factory tables turned into raw bytes. Under
+  **Simulated engine** set the engine speed, throttle and temperatures, use the four presets, short a sensor or
+  force a fault, or run the drive cycle.
+- **Simulator: your EPROM image, on the emulator (ROM):** choose a chip image (.bin) and the ECU's own program runs
+  on an MC6801U4 emulator, in real time: it sends its own ID frame at key-on, decides its own faults and answers
+  the tester itself. The controls turn the ignition, set the engine speed and the sensor inputs (as the 0-255
+  readings the ECU measures), and pull the lead for 5 s. It runs the 16v, 16v Mk2, Evo 1, 8v Kat and Evo 8v Kat
+  images.
+- On the KWP2000 screen, **Simulator: IAW 5AM-style ECU**. Untick **engine running** to try the tests.
+
+Everything simulated is marked SIMULATED.
+
+## Bench tools (`iaw-bench.exe`)
+
+A command-line program beside `openiaw.exe`:
+
+```
+iaw-bench gate --port COM5 [--burst-capture pin8.csv]   the bench gate on a bench ECU, with a report
+iaw-bench gate --port COM5 --car                         the same in the car, engine off, car-safe tests only
+iaw-bench gate --rom i16VMK1.bin                         a rehearsal of the gate on the ROM emulator
+iaw-bench rom-bridge --rom i16VMK1.bin --tcp 7000        an emulated ECU for any scan tool (socket://127.0.0.1:7000)
+iaw-bench burst capture.csv                              decodes a logic-analyser capture of the pin 8 ID burst
+```
+
+The gate runs every test, an abort, a read timeout and a pulled lead, asks what you saw, and writes Markdown and
+JSON reports to `bench_reports`. Ctrl+C aborts a running test with `0xFF` and stops the gate.
+
+## If something goes wrong
+
+| What you see | What to check |
+| --- | --- |
+| No valid ID frame | Ignition off before Connect and on within 10 s; the lead in the diagnostic socket; the right COM port; 12 V on the lead's OBD pin 16 |
+| Tests off: not positively identified | Turn the key off and on again so the ECU sends its frame. Skip ISO is always read only |
+| Test refused: timeout or bad echo | Check the lead and connector, wait 3 s, try again |
+| Test refused: battery below 11 V | Charge the battery or fit a charger |
+| Test refused: engine turning, or no fresh engine speed | Stop the engine; if it is stopped, the link is not answering reliably |
+| Values show `--` | No fresh reply: check the lead; the session recovers by itself |
+| Engine speed drops to `--` with the engine running | Set the lead's latency timer to 1 ms |
+| KWP2000: no session with the ECU | Ignition on; try the 5-baud wake-up; the lead needs 12 V |

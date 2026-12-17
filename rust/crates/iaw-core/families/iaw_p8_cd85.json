@@ -1,0 +1,210 @@
+{
+  "schema": 1,
+  "family": "iaw-p8-cd85",
+  "label": "Weber-Marelli IAW P8, family CD 85 (Delta Integrale Evo 2, IAW 4WG)",
+  "protocol": "fiat-single-byte",
+  "version": "2026-12-17.2",
+  "family_code": "CD 85",
+  "max_read_cmd": "0x40",
+  "id": {
+    "baud": 5000,
+    "fallback_baud": 1200,
+    "framing": "not traced on the 68HC11 Evo 2 ROM",
+    "query": {"iso": ["0x30", "0x35"], "codric": ["0x36", "0x3F"]},
+    "note": "Listen at 5000 first and at 1200 on the next key cycle, or auto-baud on the 0x55 edges. The ID is also readable by query: 0x30-0x35 point at the frame stored in ROM, 0x36-0x3F at the ASCII part number.",
+    "source": "Evo 2 ROM read table $FD90 (30-35 -> $87F2, 36-40 -> $87E0); ID baud open (plan conflict #11)",
+    "confidence": "unverified"
+  },
+  "link": {
+    "baud": 7812.5,
+    "fallback_baud": 7680,
+    "reply_timeout_ms": 1000,
+    "retries": 3,
+    "gap_ms": 15,
+    "wake_up": null,
+    "never_hold_line_low": "Treat as for the early IAW until the Evo 2 ROM is traced",
+    "note": "Serial rate register $22 with an 8 MHz crystal = 7812.5 baud. Timing defaults from IAWDiag's P8 driver",
+    "source": "Evo 2 ROM (68HC11 BAUD $22); IAWDiag P8 timing", "confidence": "independent"
+  },
+  "reads": {
+    "rpm": {
+      "cmd": ["0x01", "0x02"], "bits": 16, "unit": "rpm",
+      "formula": {"type": "reciprocal", "k": 30000000},
+      "golden": "m23a_turbo/rpm",
+      "source": "FLT M23-A conversion routine (golden vectors)", "confidence": "factory"
+    },
+    "injection_time": {
+      "cmd": ["0x03", "0x04"], "bits": 16, "unit": "ms",
+      "formula": {"type": "linear", "a": 0.004, "b": 0},
+      "note": "0 with the engine running means fuel cut-off on the overrun, not a fault",
+      "source": "FLT M23-A (report section 7); its routine uses a special display path, so it is not in the golden vectors", "confidence": "factory"
+    },
+    "advance": {
+      "cmd": "0x05", "bits": 8, "unit": "deg BTDC",
+      "formula": {"type": "linear", "a": 0.25, "b": 0},
+      "note": "Valid only while status 0x15 bit 2 (synchronised) is set",
+      "source": "FLT M23-A (report section 7)", "confidence": "factory"
+    },
+    "map": {
+      "cmd": "0x06", "bits": 8, "unit": "mmHg",
+      "formula": {"type": "linear", "a": 7.489, "b": 54},
+      "note": "PRT 06 sensor (2.5 bar). Not LanciaTrek's x1.2",
+      "golden": "m23a_turbo/map_turbo_mmhg",
+      "source": "FLT M23-A turbo table conversion routine (golden vectors)", "confidence": "factory"
+    },
+    "air_temp": {
+      "cmd": "0x07", "bits": 8, "unit": "degC",
+      "formula": {"type": "table", "table": "temp_flt_m6b", "scale": 0.1},
+      "golden": "m23a_turbo/air_temp_c",
+      "source": "FLT M23-A conversion routine (golden vectors)", "confidence": "factory"
+    },
+    "coolant_temp": {
+      "cmd": "0x08", "bits": 8, "unit": "degC",
+      "formula": {"type": "table", "table": "temp_flt_m6b", "scale": 0.1},
+      "golden": "m23a_turbo/coolant_temp_c",
+      "source": "FLT M23-A conversion routine (golden vectors)", "confidence": "factory"
+    },
+    "throttle": {
+      "cmd": "0x09", "bits": 8, "unit": "deg",
+      "formula": {"type": "piecewise", "split": 170, "below": {"a": 0.1848, "b": -1.41}, "above": {"a": 0.7058, "b": -90}},
+      "golden": "m23a_turbo/throttle_deg",
+      "source": "FLT M23-A conversion routine (golden vectors)", "confidence": "factory"
+    },
+    "battery": {
+      "cmd": "0x0A", "bits": 8, "unit": "V",
+      "formula": {"type": "linear", "a": 0.0625, "b": 0},
+      "golden": "m23a_turbo/battery_v",
+      "source": "FLT M23-A conversion routine (golden vectors)", "confidence": "factory"
+    },
+    "co_trim": {
+      "cmd": "0x0B", "bits": 8, "unit": "raw", "formula": {"type": "raw"},
+      "note": "The Evo 2's module M23-A never reads 0x0B (its command lists skip it and no item shows slot 14); the cat Evo 2 adjusts mixture through TRIMRAM 0x19 instead. IAW Scan 2's 'idle stepper' has no factory support",
+      "source": "FLT M19-A (P8 4T/4U/4S/4J, Dedra 471-474): command list 0B -> slot 14, item 'TRIMMER', raw shown unconverted; Evo 2 ROM read table $FD90 (RAM $00F0)", "confidence": "factory"
+    },
+    "injection_phase": {
+      "cmd": "0x0C", "bits": 8, "unit": "deg",
+      "formula": {"type": "linear", "a": -22.5, "b": 720},
+      "golden": "m23a_turbo/injection_phase_deg",
+      "source": "FLT M23-A conversion routine (golden vectors); same scale as M6-B and M6-A on the early IAW", "confidence": "factory"
+    },
+    "vae": {
+      "cmd": "0x0D", "bits": 8, "unit": "%",
+      "formula": {"type": "linear", "a": 0.392156862745, "b": 0},
+      "note": "Single byte on P8 (the ROM maps 0x0D and 0x0E to the same RAM byte, $0066)",
+      "golden": "m23a_turbo/vae_pct",
+      "source": "FLT M23-A conversion routine (golden vectors); Evo 2 ROM read table", "confidence": "factory"
+    },
+    "fault_0f": {"cmd": "0x0F", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault", "source": "Evo 2 ROM read table (RAM $0080); FLT M23-A", "confidence": "rom"},
+    "fault_10": {"cmd": "0x10", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault", "source": "Evo 2 ROM read table (RAM $0081); FLT M23-A", "confidence": "rom"},
+    "fault_11": {"cmd": "0x11", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault", "source": "Evo 2 ROM read table (RAM $0082); FLT M23-A", "confidence": "rom"},
+    "lambda_factor": {
+      "cmd": ["0x12", "0x13"], "bits": 16, "unit": "factor",
+      "formula": {"type": "linear", "a": 0.000125, "b": 0},
+      "note": "1.00 = no correction",
+      "source": "IAW Scan 2 and LanciaTrek (one lineage)", "confidence": "derived"
+    },
+    "lambda_closed_loop": {
+      "cmd": "0x14", "bits": 8, "unit": "flag",
+      "formula": {"type": "bit", "bit": 6},
+      "source": "IAW Scan 2 (FLGSMA bit 6)", "confidence": "derived"
+    },
+    "status_15": {
+      "cmd": "0x15", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "status",
+      "source": "FLT M23-A (bits 1, 2, 4, 5); IAW Scan 2 (bits 3, 6, 7)", "confidence": "factory"
+    },
+    "fault_16": {"cmd": "0x16", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault", "source": "Evo 2 ROM read table (RAM $0087); FLT M23-A command list", "confidence": "rom"},
+    "fault_17": {"cmd": "0x17", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault", "source": "Evo 2 ROM read table (RAM $0088); FLT M23-A command list", "confidence": "rom"},
+    "fault_18": {"cmd": "0x18", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault", "source": "Evo 2 ROM read table (RAM $0089); FLT M23-A command list", "confidence": "rom"},
+    "trimram": {
+      "cmd": "0x19", "bits": 8, "unit": "counts from centre",
+      "formula": {"type": "linear", "a": 1, "b": -128},
+      "note": "The factory routine shows 0 instead when bit 6 of a status byte it reads first is set (which register is not traced)",
+      "source": "FLT M23-A item 'TRIMRAM' (slot 19), conversion $8F5C: raw + (-128) from the constant pool at $8082; IAW Scan 2 agrees", "confidence": "factory"
+    },
+    "self_adaptation_1b": {"cmd": "0x1B", "bits": 8, "unit": "raw", "formula": {"type": "raw"}, "source": "IAW Scan 2 (FABEPAT); Evo 2 ROM table", "confidence": "derived"},
+    "self_adaptation_1c": {"cmd": "0x1C", "bits": 8, "unit": "raw", "formula": {"type": "raw"}, "note": "Maps to EEPROM $B61F", "source": "IAW Scan 2 (FABEEAT); Evo 2 ROM table", "confidence": "derived"},
+    "fault_1d": {"cmd": "0x1D", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault", "source": "Evo 2 ROM read table (EEPROM $B620); FLT M23-A command list", "confidence": "rom"},
+    "fault_1e": {"cmd": "0x1E", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault", "source": "Evo 2 ROM read table (EEPROM $B621); FLT M23-A command list", "confidence": "rom"},
+    "fault_1f": {"cmd": "0x1F", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault", "source": "Evo 2 ROM read table (EEPROM $B622); FLT M23-A command list", "confidence": "rom"},
+    "fault_counters": {
+      "cmd": "0x20", "bits": 8, "unit": "count", "formula": {"type": "raw"}, "role": "counter_base",
+      "note": "0x20-0x2F: one occurrence counter per fault bit, MSB first (0x20 throttle ... 0x2F cam). The ROM maps them to EEPROM $B624-$B633",
+      "source": "Evo 2 ROM read table; LanciaTrek and Startrek label lists", "confidence": "derived"
+    }
+  },
+  "faults": {
+    "confirm_reads": 3, "confirm_source": "FLT cartridges: a bit must be seen on 3 or 4 consecutive passes before the tester reports it",
+    "views": {
+      "active": ["0x0F", "0x10", "0x11"],
+      "confirmed": ["0x16", "0x17", "0x18"],
+      "stored": ["0x1D", "0x1E", "0x1F"]
+    },
+    "counters": {"first": "0x20", "last": "0x2F", "order": "fault bits MSB first, 0x0F bit 7 down to 0x10 bit 0"},
+    "clear": {"test": "clear_faults", "then_reread": ["0x16", "0x17", "0x18", "0x1D", "0x1E", "0x1F"]},
+    "reason_polarity": {"1": "signal stuck low (short to ground?)", "0": "signal stuck high (open circuit or short to +5 V?)", "source": "IAWDiag P8 (independent); ROM-proven on the early IAW only", "confidence": "independent"},
+    "layouts": {
+      "p8": {
+        "bits": [
+          {"reg": "0x0F", "bit": 0, "name": "Idle valve (VAE)", "source": "FLT M23-A fault table", "confidence": "factory"},
+          {"reg": "0x0F", "bit": 1, "name": "Mixture strength", "reason": {"reg": "0x11", "bit": 0, "words": {"1": "running lean (low fuel pressure, air leaks in the manifold, timing, plugs)", "0": "running rich (high fuel pressure, poor compression, dripping injectors, timing, plugs)"}}, "note": "M23-A's procedure ($8BD5 via $99AA) tests 0x11 bit 0 (or its stored copy 0x1F bit 0): set, it lists lean causes; clear, rich ones. IAWDiag's bit 5 is the rpm sensor's reason on these ECUs", "source": "FLT M23-A fault table and guided procedure", "confidence": "factory"},
+          {"reg": "0x0F", "bit": 2, "name": "Air temperature sensor", "reason": {"reg": "0x11", "bit": 1}, "source": "FLT M23-A fault table", "confidence": "factory"},
+          {"reg": "0x0F", "bit": 3, "name": "Detonation (knock)", "source": "FLT M23-A fault table", "confidence": "factory"},
+          {"reg": "0x0F", "bit": 4, "name": "Coolant temperature sensor", "reason": {"reg": "0x11", "bit": 2}, "source": "FLT M23-A fault table", "confidence": "factory"},
+          {"reg": "0x0F", "bit": 5, "name": "Lambda sensor", "source": "FLT M23-A fault table", "confidence": "factory"},
+          {"reg": "0x0F", "bit": 6, "name": "Pressure (MAP) sensor", "reason": {"reg": "0x11", "bit": 7}, "source": "FLT M23-A fault table", "confidence": "factory"},
+          {"reg": "0x0F", "bit": 7, "name": "Throttle sensor", "note": "No cause shown: M23-A's guided procedure for this fault ($845B) tests only the fault bit itself (0x0F and 0x16 bit 7), never 0x11, and the hobby tools disagree (IAW Scan 2 bit 3, LanciaTrek bit 4). Bit 3 is ROM-proven on the early IAW only", "source": "FLT M23-A fault table", "confidence": "factory"},
+          {"reg": "0x10", "bit": 0, "name": "Cam sensor", "reason": {"reg": "0x11", "bit": 6, "words": {"1": "reason bit set (what it means for this sensor is not proven)", "0": "reason bit clear (what it means for this sensor is not proven)"}}, "source": "FLT M23-A fault table; its cam procedures ($85DC via $9464, $930D) test 0x11 bit 6 after a start attempt", "confidence": "factory"},
+          {"reg": "0x10", "bit": 1, "name": "Sequence error", "source": "FLT M23-A fault table", "confidence": "factory"},
+          {"reg": "0x10", "bit": 2, "name": "Control unit memory (EPROM)", "source": "FLT M23-A ('CONTROL UNIT INJECTION'); IAWDiag label", "confidence": "factory"},
+          {"reg": "0x10", "bit": 3, "name": "Control unit memory (EEPROM)", "source": "FLT M23-A; IAWDiag label", "confidence": "factory"},
+          {"reg": "0x10", "bit": 4, "name": "Neutral / drive signal", "source": "IAW Scan 2", "confidence": "derived"},
+          {"reg": "0x10", "bit": 5, "name": "Digimatic signal", "source": "IAW Scan 2", "confidence": "derived"},
+          {"reg": "0x10", "bit": 6, "name": "Control unit memory (RAM)", "source": "FLT M23-A; IAWDiag label", "confidence": "factory"},
+          {"reg": "0x10", "bit": 7, "name": "Rpm sensor", "reason": {"reg": "0x11", "bit": 5, "words": {"1": "reason bit set (what it means for this sensor is not proven)", "0": "reason bit clear (what it means for this sensor is not proven)"}}, "source": "FLT M23-A fault table; its procedure ($877E via $94C4) tests 0x11 bit 5 after a start attempt", "confidence": "factory"}
+        ],
+        "status_bits": [
+          {"reg": "0x15", "bit": 1, "name": "Knock retard active", "source": "FLT M23-A", "confidence": "factory"},
+          {"reg": "0x15", "bit": 2, "name": "Synchronised (advance valid)", "source": "FLT M23-A", "confidence": "factory"},
+          {"reg": "0x15", "bit": 3, "name": "Throttle at minimum or maximum", "source": "IAW Scan 2", "confidence": "derived"},
+          {"reg": "0x15", "bit": 4, "name": "ABS active", "source": "FLT M23-A", "confidence": "factory"},
+          {"reg": "0x15", "bit": 5, "name": "A/C on", "source": "FLT M23-A", "confidence": "factory"},
+          {"reg": "0x15", "bit": 6, "name": "Gear engaged", "source": "IAW Scan 2", "confidence": "derived"},
+          {"reg": "0x15", "bit": 7, "name": "VAE self-cleaning", "source": "IAW Scan 2", "confidence": "derived"}
+        ]
+      }
+    },
+    "layout": "p8"
+  },
+  "tests": {
+    "unlock": "0xAA",
+    "ack": "echo",
+    "done": "0xFF",
+    "abort": "0xFF",
+    "note": "Every test is sent as AA, the test byte, then FF (FLT M23-A turbo table). Not yet seen on a running P8 ROM: whether AA is echoed, and whether the ECU ends a test with its own FF or waits for the tester's. The runner accepts either (end_by 'either'): it waits for the ECU's FF and sends FF itself once the test time is up, as the factory program does.",
+    "end_by": "either",
+    "stopped_status": {"read": "status_15", "bit": 2, "label": "synchronised (engine turning)", "source": "Scan Tool Improvement Plan, test runner preconditions; FLT M23-A status bit", "confidence": "factory"},
+    "items": [
+      {"id": "fuel_pump", "byte": "0x80", "label": "Fuel pump", "duration_s": 30, "help": "You should hear the pump run for 30 seconds", "warning": "Fuel lines must be closed", "source": "FLT M23-A", "confidence": "factory"},
+      {"id": "injectors", "byte": "0x81", "label": "Injectors in sequence", "duration_s": 20, "help": "You should hear the injectors click", "warning": "Fuel is sprayed into the cylinders; confirm they are cleared before any ignition test", "note": "Duration not given by the cartridge (special routine)", "source": "FLT M23-A", "confidence": "factory"},
+      {"id": "injector_1", "byte": "0x8C", "label": "Injector 1", "duration_s": 5, "warning": "Fuel is sprayed into the cylinder", "source": "IAW Scan 2 and Startrek (one lineage); M23-A offers individual injectors", "confidence": "derived"},
+      {"id": "injector_2", "byte": "0x8D", "label": "Injector 2", "duration_s": 5, "warning": "Fuel is sprayed into the cylinder", "source": "IAW Scan 2 and Startrek (one lineage)", "confidence": "derived"},
+      {"id": "injector_3", "byte": "0x8E", "label": "Injector 3", "duration_s": 5, "warning": "Fuel is sprayed into the cylinder", "source": "IAW Scan 2 and Startrek (one lineage)", "confidence": "derived"},
+      {"id": "injector_4", "byte": "0x8F", "label": "Injector 4", "duration_s": 5, "warning": "Fuel is sprayed into the cylinder", "source": "IAW Scan 2 and Startrek (one lineage)", "confidence": "derived"},
+      {"id": "ignition_1", "byte": "0x82", "label": "Ignition module 1 (MAE 1)", "duration_s": 5, "warning": "HT leads must be connected; no fuel vapour in the cylinders", "source": "FLT M23-A", "confidence": "factory"},
+      {"id": "ignition_2", "byte": "0x85", "label": "Ignition module 2 (MAE 2)", "duration_s": 5, "warning": "HT leads must be connected; no fuel vapour in the cylinders", "source": "FLT M23-A (turbo table only)", "confidence": "factory"},
+      {"id": "vae", "byte": "0x83", "label": "Idle valve (VAE)", "duration_s": 5, "source": "FLT M23-A", "confidence": "factory"},
+      {"id": "overboost", "byte": "0x84", "label": "Overboost valve", "duration_s": 5, "help": "You should hear the overboost valve clicking", "source": "FLT M23-A (turbo table only)", "confidence": "factory"},
+      {"id": "consumption_meter", "byte": "0x88", "label": "Consumption meter", "duration_s": 10, "help": "The consumption-meter warning light should come on", "source": "FLT M23-A", "confidence": "factory"},
+      {"id": "rev_counter", "byte": "0x89", "label": "Rev counter", "duration_s": 2, "help": "The rev counter should show about 3750 rpm", "source": "FLT M23-A", "confidence": "factory"},
+      {"id": "canister", "byte": "0x90", "label": "Canister purge valve", "duration_s": 7, "help": "You should hear the canister valve", "source": "FLT M23-A", "confidence": "factory"},
+      {"id": "clear_faults", "byte": "0x86", "label": "Clear stored faults", "kind": "clear_faults", "duration_s": 5, "source": "FLT M23-A ('ERRORS CANCELLATION')", "confidence": "factory"},
+      {"id": "self_adaptation_state", "byte": "0x91", "label": "Self-adaptation state", "kind": "special", "enabled": false, "note": "Special routine not yet decoded", "source": "FLT M23-A", "confidence": "factory"},
+      {"id": "rapid_self_adaptation", "byte": "0x92", "label": "Rapid self-adaptation", "kind": "special", "enabled": false, "note": "Special routine not yet decoded", "source": "FLT M23-A", "confidence": "factory"},
+      {"id": "co_adjustment", "byte": "0x87", "label": "CO adjustment (electronic)", "kind": "special", "enabled": false, "note": "Special routine not yet decoded", "source": "FLT M23-A", "confidence": "factory"}
+    ]
+  },
+  "variants": [
+    {"frame": "55 CD 85 08 13 C2", "label": "Delta Integrale Evo 2, IAW 4WG, WH4WG.P8 PTP-CF", "features": [], "codric": "6160021601", "rom": "i16VEVOKATMK1.bin", "rom_read_table": "0x7D90", "source": "Fiat Tester Module Application Guide 1995; Evo 2 ROM (frame at 0x07F2, part number at 0x07E0)", "confidence": "rom"},
+    {"frame": "55 CD 85 26 13 E0", "label": "Delta Integrale Evo 2 (late)", "features": [], "rom": "i16VEVOKATMK2.bin", "rom_read_table": "0x7D90", "source": "Evo 2 MK2 ROM (frame at 0x07F2); LanciaTrek and IAW Scan 2 ID tables", "confidence": "rom"}
+  ]
+}

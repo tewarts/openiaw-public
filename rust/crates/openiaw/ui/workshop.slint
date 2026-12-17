@@ -1,0 +1,676 @@
+// The workshop screen: the workshop manual's idle set-up and wiring check as step-by-step guides, and the 35-pin
+// reference. The guides send nothing to the ECU: they show the live values that go with each step, and a test a
+// wiring step offers runs through the actions screen's confirmation and interlock.
+
+import { ScrollView, LineEdit, CheckBox } from "std-widgets.slint";
+import { Palette, Fonts, Sizes, SectionHeading, ColumnHead, Btn, Chip, Notice, DangerBtn } from "theme.slint";
+
+export struct StepLine {
+    text: string,
+    // "", or a mark: √ as expected, × out of range, – not checked
+    mark: string,
+    current: bool,
+}
+
+export struct CheckLine2 {
+    text: string,
+    done: bool,
+}
+
+export struct LiveLine {
+    label: string,
+    value: string,
+    big: bool,
+}
+
+export struct MeasureLine {
+    place: string,
+    meter: string,
+    when: string,
+    expect: string,
+}
+
+export struct SummaryLine {
+    text: string,
+    fault: bool,
+}
+
+export struct PinLine {
+    pin: string,
+    part: string,
+    spec: string,
+    live: string,
+    source: string,
+}
+
+export struct TargetBar {
+    shown: bool,
+    // the scale's centre and the band, in rpm
+    centre: float,
+    lo: float,
+    hi: float,
+    label: string,
+    has-rpm: bool,
+    rpm: float,
+    on-target: bool,
+    // no target yet (the base idle not kept): this text instead
+    empty: string,
+}
+
+// A scale 300 rpm either side of the target, the target band shaded, a dot at the engine speed now.
+component TargetScale inherits Rectangle {
+    in property <TargetBar> bar;
+    property <float> span: 300;
+    property <length> pad: 22px;
+    height: 76px;
+    function xof(rpm: float) -> length {
+        return root.pad + Math.max(0, Math.min(1, (rpm - (root.bar.centre - root.span)) / (2 * root.span))) * (root.width - 2 * root.pad);
+    }
+    if root.bar.empty != "": Text {
+        text: root.bar.empty;
+        color: Palette.grey;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.bar.empty == "": Rectangle {
+        // the track
+        Rectangle {
+            x: root.pad;
+            y: 36px;
+            width: root.width - 2 * root.pad;
+            height: 4px;
+            border-radius: 2px;
+            background: Palette.hairline;
+        }
+        // ticks every 100 rpm
+        for i in 7: Rectangle {
+            property <float> v: Math.round((root.bar.centre - root.span) / 100) * 100 + i * 100;
+            visible: self.v >= root.bar.centre - root.span && self.v <= root.bar.centre + root.span;
+            x: root.xof(self.v) - 20px;
+            y: 44px;
+            width: 40px;
+            height: 30px;
+            Rectangle {
+                x: 20px;
+                y: 0;
+                width: 1px;
+                height: 8px;
+                background: Palette.grey;
+            }
+            Text {
+                y: 10px;
+                width: 40px;
+                text: parent.v;
+                font-size: Sizes.caption;
+                color: Palette.grey;
+                horizontal-alignment: center;
+            }
+        }
+        // the target band
+        Rectangle {
+            x: root.xof(root.bar.lo);
+            y: 29px;
+            width: Math.max(2px, root.xof(root.bar.hi) - root.xof(root.bar.lo));
+            height: 18px;
+            background: Palette.row-note;
+            border-width: 1px;
+            border-color: Palette.ink;
+        }
+        Text {
+            x: 0;
+            y: 2px;
+            width: root.width;
+            text: root.bar.label;
+            font-family: Fonts.condensed;
+            font-weight: 600;
+            color: Palette.ink;
+            horizontal-alignment: center;
+        }
+        if !root.bar.has-rpm: Text {
+            x: 0;
+            y: 52px;
+            width: root.width;
+            text: "no fresh engine speed";
+            font-size: Sizes.caption;
+            color: Palette.grey;
+            horizontal-alignment: center;
+        }
+        // the engine speed now: filled when inside the band
+        if root.bar.has-rpm: Rectangle {
+            x: root.xof(root.bar.rpm) - 9px;
+            y: 29px;
+            width: 18px;
+            height: 18px;
+            border-radius: 9px;
+            border-width: 2px;
+            border-color: Palette.ink;
+            background: root.bar.on-target ? Palette.ink : Palette.white;
+        }
+    }
+}
+
+component SideList inherits VerticalLayout {
+    in property <[StepLine]> lines;
+    callback go(int);
+    width: 250px;
+    spacing: 2px;
+    alignment: start;
+    for l[i] in root.lines: Rectangle {
+        background: l.current ? Palette.row-note : transparent;
+        border-radius: Sizes.radius;
+        HorizontalLayout {
+            padding: 6px;
+            spacing: 6px;
+            Text {
+                width: 14px;
+                text: l.mark;
+                color: Palette.ink;
+                font-weight: 600;
+            }
+            Text {
+                text: l.text;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                color: l.current ? Palette.ink : Palette.grey;
+                font-weight: l.current ? 600 : 400;
+            }
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.go(i);
+            }
+        }
+    }
+}
+
+component LiveBox inherits Rectangle {
+    in property <[LiveLine]> lines;
+    in property <string> heading;
+    background: Palette.white;
+    border-width: 1px;
+    border-color: Palette.hairline;
+    border-radius: Sizes.radius;
+    VerticalLayout {
+        padding: Sizes.space-m;
+        spacing: 4px;
+        if root.heading != "": ColumnHead {
+            text: root.heading;
+        }
+        for l in root.lines: HorizontalLayout {
+            spacing: Sizes.space-m;
+            Text {
+                width: 200px;
+                text: l.label;
+                color: Palette.grey;
+                vertical-alignment: center;
+            }
+            Text {
+                text: l.value;
+                font-family: Fonts.condensed;
+                font-weight: 600;
+                font-size: l.big ? 30px : Sizes.body;
+                color: Palette.ink;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}
+
+export component WorkshopScreen inherits ScrollView {
+    // 0 idle set-up, 1 wiring check, 2 pinout
+    in property <int> section;
+    callback pick-section(int);
+    // ---- a guide's page
+    in property <[StepLine]> steps;
+    in property <string> title;
+    in property <[string]> paras;
+    in property <[CheckLine2]> checks;
+    in property <[LiveLine]> live;
+    in property <TargetBar> target;
+    in property <string> warn;
+    in property <string> source;
+    in property <bool> back-enabled;
+    in property <bool> next-enabled;
+    in property <string> next-text;
+    callback go(int);
+    callback back();
+    callback next();
+    callback toggle-check(int);
+    // ---- the wiring check
+    in property <[MeasureLine]> measures;
+    in property <[string]> wrong;
+    in property <[string]> notes;
+    in property <bool> optional;
+    // -1 not marked, 0 as expected, 1 out of range, 2 not checked
+    in property <int> result;
+    in-out property <string> note;
+    in property <string> test-id;
+    in property <string> test-label;
+    in property <bool> test-allowed;
+    in property <bool> summary;
+    in property <string> summary-counts;
+    in property <[SummaryLine]> summary-lines;
+    in property <string> copied;
+    callback mark(int);
+    callback note-edited(string);
+    callback run-test(string);
+    callback copy-summary();
+    // ---- the pinout
+    in property <[string]> pin-tables;
+    in property <int> pin-table;
+    in property <string> pin-title;
+    in property <[PinLine]> pins;
+    in-out property <string> pin-query;
+    in property <string> pin-detail-title;
+    in property <string> pin-detail;
+    callback pick-pin-table(int);
+    callback pin-query-edited(string);
+    callback pick-pin(int);
+
+    VerticalLayout {
+        padding: Sizes.space-xl;
+        spacing: Sizes.space-m;
+        alignment: start;
+        SectionHeading {
+            title: "Workshop";
+            caption: "The workshop manual's idle set-up and wiring check, one step at a time, and the 35-pin reference. Nothing here sends anything to the ECU: you adjust and measure by hand, and the live values that go with each step are shown beside it.";
+        }
+        HorizontalLayout {
+            spacing: Sizes.space-s;
+            alignment: start;
+            Chip {
+                text: "Idle set-up";
+                key: "idle";
+                selected: root.section == 0;
+                clicked => {
+                    root.pick-section(0);
+                }
+            }
+            Chip {
+                text: "Wiring and sensor check";
+                key: "wiring";
+                selected: root.section == 1;
+                clicked => {
+                    root.pick-section(1);
+                }
+            }
+            Chip {
+                text: "Pinout";
+                key: "pinout";
+                selected: root.section == 2;
+                clicked => {
+                    root.pick-section(2);
+                }
+            }
+        }
+        // ---- a guide
+        if root.section != 2: HorizontalLayout {
+            spacing: Sizes.space-xl;
+            SideList {
+                lines: root.steps;
+                go(i) => {
+                    root.go(i);
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Sizes.space-s;
+                alignment: start;
+                Text {
+                    text: root.title;
+                    font-family: Fonts.condensed;
+                    font-weight: 600;
+                    font-size: Sizes.section-heading;
+                    color: Palette.ink;
+                    wrap: word-wrap;
+                }
+                if root.optional && !root.summary: Text {
+                    text: "Not on every car: mark it not checked where it is not fitted.";
+                    color: Palette.grey;
+                    wrap: word-wrap;
+                }
+                for p in root.paras: Text {
+                    text: p;
+                    wrap: word-wrap;
+                    color: Palette.ink;
+                }
+                // the wiring check's measurements
+                if root.measures.length > 0: VerticalLayout {
+                    spacing: 2px;
+                    HorizontalLayout {
+                        spacing: Sizes.space-m;
+                        ColumnHead {
+                            width: 220px;
+                            text: "Where";
+                        }
+                        ColumnHead {
+                            width: 90px;
+                            text: "Meter";
+                        }
+                        ColumnHead {
+                            width: 170px;
+                            text: "When";
+                        }
+                        ColumnHead {
+                            text: "Expect";
+                        }
+                    }
+                    for m in root.measures: VerticalLayout {
+                        HorizontalLayout {
+                            spacing: Sizes.space-m;
+                            padding-top: 3px;
+                            padding-bottom: 3px;
+                            Text {
+                                width: 220px;
+                                text: m.place;
+                                wrap: word-wrap;
+                                color: Palette.ink;
+                            }
+                            Text {
+                                width: 90px;
+                                text: m.meter;
+                                wrap: word-wrap;
+                                color: Palette.grey;
+                            }
+                            Text {
+                                width: 170px;
+                                text: m.when;
+                                wrap: word-wrap;
+                                color: Palette.grey;
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: m.expect;
+                                wrap: word-wrap;
+                                font-weight: 600;
+                                color: Palette.ink;
+                            }
+                        }
+                        Rectangle {
+                            height: 1px;
+                            background: Palette.hairline-light;
+                        }
+                    }
+                }
+                if root.wrong.length > 0: ColumnHead {
+                    text: "If it is wrong";
+                }
+                for w in root.wrong: Text {
+                    text: "• " + w;
+                    wrap: word-wrap;
+                    color: Palette.ink;
+                }
+                for n in root.notes: Text {
+                    text: n;
+                    wrap: word-wrap;
+                    color: Palette.grey;
+                }
+                for c[i] in root.checks: CheckBox {
+                    text: c.text;
+                    checked: c.done;
+                    toggled => {
+                        root.toggle-check(i);
+                    }
+                }
+                if root.live.length > 0: LiveBox {
+                    lines: root.live;
+                    heading: root.section == 1 ? "What the ECU reads now" : "";
+                }
+                if root.target.shown: TargetScale {
+                    bar: root.target;
+                }
+                if root.warn != "": Notice {
+                    kind: 0;
+                    text: root.warn;
+                }
+                if root.test-id != "": HorizontalLayout {
+                    spacing: Sizes.space-m;
+                    alignment: start;
+                    DangerBtn {
+                        text: "Run the " + root.test-label + " test";
+                        key: root.test-id;
+                        enabled: root.test-allowed;
+                        clicked => {
+                            root.run-test(root.test-id);
+                        }
+                    }
+                    if !root.test-allowed: Text {
+                        text: "Tests are off just now: the actions screen says why.";
+                        color: Palette.grey;
+                        vertical-alignment: center;
+                    }
+                }
+                // the wiring check's result for this step
+                if root.section == 1 && !root.summary: HorizontalLayout {
+                    spacing: Sizes.space-s;
+                    alignment: start;
+                    padding-top: Sizes.space-s;
+                    Text {
+                        text: "Result:";
+                        vertical-alignment: center;
+                        color: Palette.ink;
+                    }
+                    Chip {
+                        text: "As expected";
+                        key: "ok";
+                        selected: root.result == 0;
+                        clicked => {
+                            root.mark(0);
+                        }
+                    }
+                    Chip {
+                        text: "Out of range";
+                        key: "fault";
+                        selected: root.result == 1;
+                        clicked => {
+                            root.mark(1);
+                        }
+                    }
+                    Chip {
+                        text: "Not checked";
+                        key: "skip";
+                        selected: root.result == 2;
+                        clicked => {
+                            root.mark(2);
+                        }
+                    }
+                }
+                if root.section == 1 && !root.summary: HorizontalLayout {
+                    spacing: Sizes.space-s;
+                    Text {
+                        text: "Note:";
+                        vertical-alignment: center;
+                        color: Palette.ink;
+                    }
+                    LineEdit {
+                        horizontal-stretch: 1;
+                        text <=> root.note;
+                        placeholder-text: "What you measured, for the job sheet";
+                        edited(t) => {
+                            root.note-edited(t);
+                        }
+                    }
+                }
+                // the wiring check's summary page
+                if root.summary: Text {
+                    text: root.summary-counts;
+                    color: Palette.grey;
+                }
+                for s in root.summary-lines: Text {
+                    text: s.text;
+                    wrap: word-wrap;
+                    font-weight: s.fault ? 600 : 400;
+                    color: Palette.ink;
+                }
+                if root.summary: HorizontalLayout {
+                    spacing: Sizes.space-m;
+                    alignment: start;
+                    Btn {
+                        text: "Copy the summary";
+                        clicked => {
+                            root.copy-summary();
+                        }
+                    }
+                    Text {
+                        text: root.copied;
+                        color: Palette.grey;
+                        vertical-alignment: center;
+                    }
+                }
+                Rectangle {
+                    height: Sizes.space-s;
+                }
+                HorizontalLayout {
+                    spacing: Sizes.space-m;
+                    Text {
+                        text: root.source;
+                        font-size: Sizes.caption;
+                        color: Palette.grey;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        wrap: word-wrap;
+                    }
+                    Btn {
+                        text: "Back";
+                        enabled: root.back-enabled;
+                        clicked => {
+                            root.back();
+                        }
+                    }
+                    if root.next-text != "": Btn {
+                        text: root.next-text;
+                        primary: true;
+                        enabled: root.next-enabled;
+                        clicked => {
+                            root.next();
+                        }
+                    }
+                }
+            }
+        }
+        // ---- the pinout
+        if root.section == 2: VerticalLayout {
+            spacing: Sizes.space-m;
+            HorizontalLayout {
+                spacing: Sizes.space-s;
+                alignment: start;
+                for t[i] in root.pin-tables: Chip {
+                    text: t;
+                    key: t;
+                    selected: i == root.pin-table;
+                    clicked => {
+                        root.pick-pin-table(i);
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-m;
+                Text {
+                    text: root.pin-title;
+                    font-family: Fonts.condensed;
+                    font-weight: 600;
+                    font-size: Sizes.section-heading;
+                    color: Palette.ink;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                LineEdit {
+                    width: 280px;
+                    text <=> root.pin-query;
+                    placeholder-text: "Search pins, parts or values";
+                    edited(t) => {
+                        root.pin-query-edited(t);
+                    }
+                }
+            }
+            Rectangle {
+                background: Palette.white;
+                border-width: 1px;
+                border-color: Palette.hairline;
+                border-radius: Sizes.radius;
+                VerticalLayout {
+                    padding: Sizes.space-m;
+                    spacing: 2px;
+                    Text {
+                        text: root.pin-detail-title;
+                        font-family: Fonts.condensed;
+                        font-weight: 600;
+                        color: Palette.ink;
+                        wrap: word-wrap;
+                    }
+                    if root.pin-detail != "": Text {
+                        text: root.pin-detail;
+                        wrap: word-wrap;
+                        color: Palette.ink;
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-m;
+                ColumnHead {
+                    width: 60px;
+                    text: "Pin";
+                }
+                ColumnHead {
+                    width: 260px;
+                    text: "Part";
+                }
+                ColumnHead {
+                    horizontal-stretch: 1;
+                    text: "What to measure";
+                }
+                ColumnHead {
+                    width: 170px;
+                    text: "The ECU reports";
+                }
+            }
+            for p[i] in root.pins: VerticalLayout {
+                Rectangle {
+                    HorizontalLayout {
+                        spacing: Sizes.space-m;
+                        padding-top: 4px;
+                        padding-bottom: 4px;
+                        Text {
+                            width: 60px;
+                            text: p.pin;
+                            font-family: Fonts.mono;
+                            color: Palette.ink;
+                        }
+                        Text {
+                            width: 260px;
+                            text: p.part;
+                            wrap: word-wrap;
+                            color: Palette.ink;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: p.spec;
+                            wrap: word-wrap;
+                            color: Palette.grey;
+                        }
+                        Text {
+                            width: 170px;
+                            text: p.live;
+                            wrap: word-wrap;
+                            font-family: Fonts.mono;
+                            color: Palette.ink;
+                        }
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.pick-pin(i);
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Palette.hairline-light;
+                }
+            }
+        }
+    }
+}

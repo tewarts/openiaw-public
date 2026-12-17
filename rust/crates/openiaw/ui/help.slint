@@ -1,0 +1,187 @@
+// The "?" help for a live value or a test: what it is, what to expect (each figure with its source), and for a
+// value how the shown number comes from the ECU's reply, worked through on the latest reading.
+
+import { ScrollView } from "std-widgets.slint";
+import { Palette, Fonts, Sizes, Btn, ColumnHead } from "theme.slint";
+
+export struct HelpExpect {
+    condition: string,
+    value: string,
+    source: string,
+}
+
+export struct HelpPage {
+    title: string,
+    what: string,
+    expected: [HelpExpect],
+    notes: [string],
+    // the heading over `lines`: how the number is calculated, or how the test is sent
+    lines-title: string,
+    lines: [string],
+}
+
+// a small round "?" button
+export component HelpMark inherits Rectangle {
+    callback clicked();
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    border-width: 1px;
+    border-color: touch.has-hover ? Palette.ink : Palette.hairline;
+    background: touch.has-hover ? Palette.row-note : transparent;
+    accessible-role: button;
+    accessible-label: "What this is";
+    accessible-action-default => {
+        root.clicked();
+    }
+    Text {
+        text: "?";
+        font-family: Fonts.condensed;
+        font-weight: 600;
+        font-size: 14px;
+        color: Palette.ink;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component HelpDialog inherits Rectangle {
+    in property <HelpPage> page;
+    in property <string> now;
+    callback closed();
+    background: #1A1F2499;
+    TouchArea {
+        clicked => {
+            root.closed();
+        }
+    }
+    Rectangle {
+        width: Math.min(720px, root.width - 48px);
+        height: root.height - 96px;
+        background: Palette.white;
+        border-radius: Sizes.radius;
+        clip: true;
+        // clicks inside the box do not close it
+        TouchArea { }
+        VerticalLayout {
+            Rectangle {
+                height: 44px;
+                background: Palette.ink;
+                HorizontalLayout {
+                    padding-left: Sizes.space-l;
+                    padding-right: Sizes.space-s;
+                    Text {
+                        text: root.page.title;
+                        font-family: Fonts.condensed;
+                        font-weight: 600;
+                        font-size: 19px;
+                        color: Palette.white;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Rectangle {
+                        width: 40px;
+                        Text {
+                            text: "×";
+                            font-size: 24px;
+                            color: Palette.white;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.closed();
+                            }
+                        }
+                    }
+                }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: Sizes.space-l;
+                    spacing: Sizes.space-s;
+                    alignment: start;
+                    if root.page.what != "": Text {
+                        text: root.page.what;
+                        wrap: word-wrap;
+                        color: Palette.ink;
+                    }
+                    ColumnHead {
+                        text: "What to expect";
+                    }
+                    if root.page.expected.length == 0: Text {
+                        text: "No documented values for this.";
+                        color: Palette.grey;
+                    }
+                    for e in root.page.expected: VerticalLayout {
+                        HorizontalLayout {
+                            spacing: Sizes.space-m;
+                            padding-top: 3px;
+                            padding-bottom: 3px;
+                            Text {
+                                width: 190px;
+                                text: e.condition;
+                                wrap: word-wrap;
+                                color: Palette.grey;
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: e.value;
+                                wrap: word-wrap;
+                                color: Palette.ink;
+                            }
+                            Text {
+                                width: 130px;
+                                text: e.source;
+                                wrap: word-wrap;
+                                font-size: Sizes.caption;
+                                color: Palette.grey;
+                            }
+                        }
+                        Rectangle {
+                            height: 1px;
+                            background: Palette.hairline-light;
+                        }
+                    }
+                    for n in root.page.notes: Text {
+                        text: n;
+                        wrap: word-wrap;
+                        color: Palette.grey;
+                    }
+                    if root.page.lines.length > 0: ColumnHead {
+                        text: root.page.lines-title;
+                    }
+                    for l in root.page.lines: Text {
+                        text: l;
+                        wrap: word-wrap;
+                        color: Palette.ink;
+                    }
+                    if root.now != "": Text {
+                        text: root.now;
+                        font-family: Fonts.mono;
+                        color: Palette.ink;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            HorizontalLayout {
+                padding: Sizes.space-m;
+                alignment: end;
+                Btn {
+                    text: "Close";
+                    clicked => {
+                        root.closed();
+                    }
+                }
+            }
+        }
+    }
+}

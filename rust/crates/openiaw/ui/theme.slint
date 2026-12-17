@@ -1,0 +1,388 @@
+// OpenIAW's components in the "Workshop manual" look. Every colour, font and size comes from the workshop
+// design kit in design/ at the repository root. Mark, FaultMark, Btn, Chip, Notice and the legend are the kit's
+// shared components, kept as they are so the author's workshop tools look and behave alike.
+// Palette, Fonts and Sizes come from the kit; re-exported so main.slint keeps importing them from here.
+import { Palette, Fonts, Sizes } from "../../../../design/build/theme-tokens.slint";
+export { Palette, Fonts, Sizes }
+
+// The confirmed / unconfirmed mark (design language, rule 1):
+// solid black dot = confirmed (ECU ROM or factory tester); dashed hollow ring = unconfirmed (other tools).
+export component Mark inherits Rectangle {
+    in property <bool> confirmed;
+    in property <color> ink: Palette.ink;
+    width: 14px;
+    height: 14px;
+    accessible-role: image;
+    accessible-label: root.confirmed ? "confirmed" : "unconfirmed";
+
+    if root.confirmed: Rectangle {
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: root.ink;
+    }
+    if !root.confirmed: Path {
+        width: 14px;
+        height: 14px;
+        viewbox-width: 14;
+        viewbox-height: 14;
+        stroke: root.ink;
+        stroke-width: 1.6px;
+        commands: "M 12.50 8.07 A 5.6 5.6 0 0 1 10.67 11.23 M 8.82 12.29 A 5.6 5.6 0 0 1 5.18 12.29 M 3.33 11.23 A 5.6 5.6 0 0 1 1.50 8.07 M 1.50 5.93 A 5.6 5.6 0 0 1 3.33 2.77 M 5.18 1.71 A 5.6 5.6 0 0 1 8.82 1.71 M 10.67 2.77 A 5.6 5.6 0 0 1 12.50 5.93";
+    }
+}
+
+// A mark in a fixed 14 px cell: at the top of a table row, or centred.
+export component MarkCell inherits Rectangle {
+    in property <bool> confirmed;
+    in property <bool> centered: false;
+    width: 14px;
+    Mark {
+        confirmed: root.confirmed;
+        y: root.centered ? (root.height - self.height) / 2 : 3px;
+    }
+}
+
+// Fault state marks (design language, rule 5): current = filled red square,
+// stored = red outline square, not yet run / unknown = dashed ring.
+// state: 0 current, 1 stored, 2 unknown.
+export component FaultMark inherits Rectangle {
+    in property <int> state;
+    in property <length> size: 16px;
+    width: root.size;
+    height: root.size;
+    accessible-role: image;
+    accessible-label: root.state == 0 ? "current fault" : root.state == 1 ? "stored fault" : "unknown or not yet run";
+    if root.state == 0: Rectangle {
+        width: root.size;
+        height: root.size;
+        background: Palette.change-red;
+    }
+    if root.state == 1: Rectangle {
+        width: root.size;
+        height: root.size;
+        border-width: 2px;
+        border-color: Palette.change-red;
+    }
+    if root.state == 2: Mark {
+        confirmed: false;
+        x: (root.size - 14px) / 2;
+        y: (root.size - 14px) / 2;
+    }
+}
+
+export component Rule inherits Rectangle {
+    height: 1px;
+    background: Palette.hairline-light;
+}
+
+export component ColumnHead inherits Text {
+    font-family: Fonts.condensed;
+    font-weight: 600;
+    font-size: 15px;
+    color: Palette.grey;
+}
+
+export component SectionHeading inherits VerticalLayout {
+    in property <string> title;
+    in property <string> caption;
+    spacing: 4px;
+    Text {
+        text: root.title;
+        font-family: Fonts.condensed;
+        font-weight: 600;
+        font-size: 20px;
+        color: Palette.ink;
+    }
+    if root.caption != "": Text {
+        text: root.caption;
+        font-size: 14px;
+        color: Palette.grey;
+        wrap: word-wrap;
+    }
+    Rectangle {
+        height: 2px;
+        background: Palette.ink;
+    }
+}
+
+// A button with a 44 px minimum height (gloves, touch screens).
+// primary: solid ink. Otherwise an ink outline. Disabled: grey outline, grey text.
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> enabled: true;
+    // Which item of a list this is (its port, name or id; empty outside a list).
+    // The press remembers it, and the click comes only if the same item is still
+    // here at the release: a row that moved under a held press is not clicked.
+    in property <string> key;
+    property <string> pressed-key;
+    callback clicked();
+    min-height: 44px;
+    min-width: 44px;
+    preferred-width: label.preferred-width + 36px;
+    border-width: 2px;
+    border-color: root.enabled ? Palette.ink : Palette.hairline;
+    border-radius: 4px;
+    background: !root.enabled ? Palette.paper : root.primary ? (touch.has-hover ? Palette.ink-hover : Palette.ink) : (touch.has-hover ? Palette.row-note : Palette.white);
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled {
+            root.clicked();
+        }
+    }
+    label := Text {
+        text: root.text;
+        font-family: Fonts.condensed;
+        font-weight: 600;
+        font-size: 17px;
+        color: !root.enabled ? Palette.grey : root.primary ? Palette.white : Palette.ink;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.pressed-key = root.key;
+            }
+        }
+        clicked => {
+            // Only if the item pressed is still the one under the pointer.
+            if root.key == root.pressed-key {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// A choice that stays chosen (log set, graph value). Chosen = solid ink.
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <bool> enabled: true;
+    // Which item of a list this is (its port, name or id; empty outside a list).
+    // The press remembers it, and the click comes only if the same item is still
+    // here at the release: a row that moved under a held press is not clicked.
+    in property <string> key;
+    property <string> pressed-key;
+    callback clicked();
+    min-height: 44px;
+    min-width: 56px;
+    preferred-width: label.preferred-width + 28px;
+    border-width: 2px;
+    border-color: root.enabled ? Palette.ink : Palette.hairline;
+    border-radius: 22px;
+    background: root.selected ? Palette.ink : (touch.has-hover && root.enabled ? Palette.row-note : Palette.white);
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled {
+            root.clicked();
+        }
+    }
+    label := Text {
+        text: root.text;
+        font-family: Fonts.condensed;
+        font-weight: 600;
+        font-size: 16px;
+        color: root.selected ? Palette.white : root.enabled ? Palette.ink : Palette.grey;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.pressed-key = root.key;
+            }
+        }
+        clicked => {
+            // Only if the item pressed is still the one under the pointer.
+            if root.key == root.pressed-key {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// A message that must not be missed: ink outline with a firm bar at the start.
+// kind: 0 information, 1 warning or error.
+export component Notice inherits Rectangle {
+    in property <string> text;
+    in property <int> kind;
+    background: Palette.white;
+    border-width: 1px;
+    border-color: Palette.ink;
+    accessible-role: groupbox;
+    accessible-label: (root.kind == 1 ? "Problem: " : "Note: ") + root.text;
+    HorizontalLayout {
+        Rectangle {
+            width: root.kind == 1 ? 10px : 4px;
+            background: Palette.ink;
+        }
+        HorizontalLayout {
+            padding: 12px;
+            spacing: 10px;
+            if root.kind == 1: Text {
+                text: "Problem";
+                font-family: Fonts.condensed;
+                font-weight: 600;
+                font-size: 16px;
+                color: Palette.ink;
+                vertical-alignment: top;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.text;
+                font-size: 15px;
+                color: Palette.ink;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+// The legend that explains the marks, on every screen that has them.
+export component MarksLegend inherits Rectangle {
+    background: Palette.white;
+    border-width: 1px;
+    border-color: Palette.hairline;
+    accessible-role: groupbox;
+    accessible-label: "Legend: solid dot confirmed by the ECU ROM or the factory tester, dashed ring unconfirmed";
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 10px;
+        alignment: start;
+        MarkCell {
+            confirmed: true;
+            centered: true;
+        }
+        Text {
+            text: "confirmed by the ECU ROM or the factory tester";
+            font-size: 14px;
+            color: Palette.ink;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: 14px;
+        }
+        MarkCell {
+            confirmed: false;
+            centered: true;
+        }
+        Text {
+            text: "unconfirmed: from other tools only";
+            font-size: 14px;
+            color: Palette.ink;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Anything that changes the car (design language, rule 2): a red outline and red text with the lock symbol, never
+// the main button on a screen.
+export component DangerBtn inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <string> key;
+    property <string> pressed-key;
+    callback clicked();
+    min-height: 44px;
+    min-width: row.preferred-width + 32px;
+    border-width: 2px;
+    border-color: root.enabled ? Palette.red : Palette.hairline;
+    border-radius: 4px;
+    background: !root.enabled ? Palette.paper : touch.has-hover ? Palette.red-hover-tint : Palette.white;
+    accessible-role: button;
+    accessible-label: root.text + " (changes the car)";
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled {
+            root.clicked();
+        }
+    }
+    row := HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("../../../../design/icons/lock.svg");
+                width: 10px;
+                height: 18px;
+                colorize: root.enabled ? Palette.red : Palette.hairline;
+            }
+        }
+        Text {
+            text: root.text;
+            font-family: Fonts.condensed;
+            font-weight: 600;
+            font-size: 17px;
+            color: root.enabled ? Palette.red : Palette.grey;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.pressed-key = root.key;
+            }
+        }
+        clicked => {
+            if root.key == root.pressed-key {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// A danger notice: red outline and a 6 px red top band, a red "Danger" heading with the danger symbol.
+export component DangerNotice inherits Rectangle {
+    in property <string> title: "Danger";
+    in property <string> text;
+    background: Palette.white;
+    border-width: 2px;
+    border-color: Palette.red;
+    border-radius: Sizes.radius;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.title + ". " + root.text;
+    VerticalLayout {
+        Rectangle {
+            height: 6px;
+            background: Palette.red;
+        }
+        VerticalLayout {
+            padding: Sizes.space-m;
+            spacing: Sizes.space-xs;
+            HorizontalLayout {
+                spacing: Sizes.space-s;
+                alignment: start;
+                Image {
+                    source: @image-url("../../../../design/icons/danger.svg");
+                    width: 18px;
+                    height: 18px;
+                }
+                Text {
+                    text: root.title;
+                    font-family: Fonts.condensed;
+                    font-weight: 600;
+                    font-size: Sizes.section-heading;
+                    color: Palette.red;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                text: root.text;
+                wrap: word-wrap;
+                color: Palette.ink;
+            }
+        }
+    }
+}

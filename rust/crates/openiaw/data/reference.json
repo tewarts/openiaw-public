@@ -1,0 +1,2018 @@
+{
+ "read_help": {
+  "rpm": {
+   "what": "Engine speed. The ECU times the crank-pulley sensor (four notches a revolution, pins 3 and 4) and sends the time the crankshaft takes for half a revolution.",
+   "expected": [
+    {
+     "condition": "Key on, engine off",
+     "value": "0 rpm",
+     "source": "ECU's own code (16v ROM)"
+    },
+    {
+     "condition": "Base idle",
+     "value": "about 900 rpm: the idle-valve set-up sets the bypass screw for this with the valve unplugged",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Below about 460 rpm (cranking)",
+     "value": "the early IAW reads 458 rpm: its speed value saturates",
+     "source": "ECU's own code (16v ROM)"
+    },
+    {
+     "condition": "Engine just stopped",
+     "value": "the last speed for a second or two, then 0",
+     "source": "ECU's own code (16v ROM)"
+    }
+   ],
+   "notes": [
+    "Tests need five reads of 0 rpm in a row; a missed reading never counts as 0 (this program).",
+    "Sensor check: 600-1000 ohm across pins 3 and 4, about 0.2-1 V AC while cranking (workshop manual)."
+   ]
+  },
+  "map": {
+   "what": "Manifold absolute pressure, from the MAP sensor (signal on pin 15). Absolute: atmospheric is about 1013 mbar at sea level; below that is vacuum, above it is boost.",
+   "expected": [
+    {
+     "condition": "Key on, engine off",
+     "value": "atmospheric: about 1013 mbar at sea level, less at altitude",
+     "source": "general figure, not from the IAW sources"
+    },
+    {
+     "condition": "Key on, engine off: sensor signal on pin 15",
+     "value": "about 2-2.4 V on turbo cars",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Idle",
+     "value": "vacuum, well below atmospheric",
+     "source": "general figure, not from the IAW sources"
+    },
+    {
+     "condition": "ECU fault limits",
+     "value": "raw 1 or below, or 253 or above, sets the MAP sensor fault",
+     "source": "ECU's own code (16v ROM)"
+    }
+   ],
+   "notes": [
+    "The sensor has 5 V, ground and signal pins; the signal is the one a little under 5 V with the engine off (workshop manual).",
+    "Replace the sensor hose only with the original part, or the reading shifts (workshop manual)."
+   ]
+  },
+  "map_3bar": {
+   "what": "The second MAP sensor on the 16v (3 bar, APS 05/01, pin 9), for high boost.",
+   "expected": [
+    {
+     "condition": "Key on, engine off",
+     "value": "atmospheric, like the main sensor",
+     "source": "general figure, not from the IAW sources"
+    },
+    {
+     "condition": "When it is used",
+     "value": "the factory tester shows it instead of the main sensor once the main sensor reads raw 211 or more",
+     "source": "factory tester sources"
+    }
+   ],
+   "notes": []
+  },
+  "throttle": {
+   "what": "Throttle opening, from the throttle potentiometer (signal on pin 17).",
+   "expected": [
+    {
+     "condition": "Closed: signal on pin 17",
+     "value": "about 0.3 V; if the idle is unsteady, set it to 0.15 V",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Wide open: signal on pin 17",
+     "value": "4.5-4.8 V",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Moving the pedal",
+     "value": "the value changes smoothly, with no jumps or drop-outs",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "ECU fault limits",
+     "value": "raw 2 or below, or 253 or above, sets the throttle sensor fault",
+     "source": "ECU's own code (16v ROM)"
+    }
+   ],
+   "notes": []
+  },
+  "advance": {
+   "what": "The ignition advance the ECU is commanding, in degrees before top dead centre.",
+   "expected": [
+    {
+     "condition": "Key on, engine off",
+     "value": "0",
+     "source": "ECU's own code (16v ROM)"
+    },
+    {
+     "condition": "Running",
+     "value": "from the ECU's ignition map; no documented figure to compare with",
+     "source": "none of the sources"
+    }
+   ],
+   "notes": [
+    "On the Evo 2 (P8) it is valid only while the ECU reports itself synchronised (factory tester sources)."
+   ]
+  },
+  "injection_time": {
+   "what": "How long each injector is held open per injection.",
+   "expected": [
+    {
+     "condition": "Key on, engine off",
+     "value": "0",
+     "source": "ECU's own code (16v ROM)"
+    },
+    {
+     "condition": "Running",
+     "value": "from the ECU's injection map; no documented figure to compare with",
+     "source": "none of the sources"
+    },
+    {
+     "condition": "Evo 2 (P8), engine running, 0 ms",
+     "value": "fuel cut-off on the overrun, not a fault",
+     "source": "factory tester sources"
+    }
+   ],
+   "notes": [
+    "Injector check, connector off: 2.4-3 ohm from pin 20 to each injector pin (32, 33, 35, 18); later versions use 12-18 ohm injectors, and the two are not interchangeable (workshop manual)."
+   ]
+  },
+  "injection_phase": {
+   "what": "When in the engine cycle the injectors open. Injection is timed to each cylinder's intake valve.",
+   "expected": [
+    {
+     "condition": "Key on, engine off",
+     "value": "720 deg on the 16v",
+     "source": "ECU's own code (16v ROM)"
+    }
+   ],
+   "notes": [
+    "The factory tester's early module shows it in 90-degree steps and stops at 270; what the angle is measured from has not been checked on an engine (factory tester sources)."
+   ]
+  },
+  "vae": {
+   "what": "Idle air valve (VAE) duty: how far the ECU opens the idle bypass.",
+   "expected": [
+    {
+     "condition": "Engine running",
+     "value": "20-90 %; outside that, look at the bypass screw, air leaks or the valve",
+     "source": "RP Lab"
+    },
+    {
+     "condition": "Over 100 %",
+     "value": "the valve's self-cleaning cycle, not a fault",
+     "source": "factory tester sources"
+    },
+    {
+     "condition": "Key on: pin 34",
+     "value": "about 12 V (checks the valve circuit)",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Engine running: pin 34",
+     "value": "about 6-8 V AC",
+     "source": "workshop manual"
+    }
+   ],
+   "notes": []
+  },
+  "overboost_command": {
+   "what": "The duty cycle the ECU drives the overboost valve with: the share of each cycle the valve is switched on, which sets the boost.",
+   "expected": [
+    {
+     "condition": "Scale",
+     "value": "100 % is raw 33,333",
+     "source": "factory tester sources"
+    },
+    {
+     "condition": "Which ECUs send it",
+     "value": "the 16v (90K-9B, 90M-9C, Evo 1). The 8v Kat's read table stops at 0x14 and the factory Evo 2 module reads no boost value, so neither shows it",
+     "source": "factory tester sources"
+    },
+    {
+     "condition": "Running",
+     "value": "no documented figure to compare with",
+     "source": "none of the sources"
+    }
+   ],
+   "notes": []
+  },
+  "coolant_temp": {
+   "what": "Engine coolant temperature, from an NTC sensor (pins 11 and 29).",
+   "expected": [
+    {
+     "condition": "Sensor resistance",
+     "value": "2200 ohm at 20 degC, 750 ohm at 50 degC, 200 ohm at 90 degC",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Cold engine: signal voltage",
+     "value": "about 2-3 V",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Warm engine (radiator fan has cut in): signal voltage",
+     "value": "about 0.5-0.6 V",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Sensor open circuit",
+     "value": "about 4.5-5 V",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "ECU fault limits",
+     "value": "raw below 30 or above 215 sets the coolant sensor fault",
+     "source": "ECU's own code (16v ROM)"
+    }
+   ],
+   "notes": [
+    "The manual's voltages look approximate: its warm-engine 0.5-0.6 V is a converter reading of 26-31, which the factory temperature table reads as 125 degC; 90 degC is about 0.88 V (factory table and the ECU's converter reading on the ROMs)."
+   ]
+  },
+  "air_temp": {
+   "what": "Intake air temperature, from an NTC sensor (pins 11 and 31).",
+   "expected": [
+    {
+     "condition": "Sensor resistance",
+     "value": "2200 ohm at 20 degC, 750 ohm at 50 degC",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Cold engine: signal voltage",
+     "value": "about 2-3 V",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Warm engine: signal voltage",
+     "value": "about 1.5-2 V",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Sensor open circuit",
+     "value": "about 4.5-5 V",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "ECU fault limits",
+     "value": "raw below 30 or above 215 sets the air sensor fault",
+     "source": "ECU's own code (16v ROM)"
+    }
+   ],
+   "notes": []
+  },
+  "battery": {
+   "what": "Supply voltage, as the ECU itself measures it.",
+   "expected": [
+    {
+     "condition": "Key on: pin 20",
+     "value": "more than 11.8 V",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Cranking: pins 1 and 19 to ground",
+     "value": "less than 0.3-0.4 V (checks the ECU grounds)",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Engine running",
+     "value": "about 13.5-14.5 V while the alternator charges",
+     "source": "general figure, not from the IAW sources"
+    },
+    {
+     "condition": "Actuator tests",
+     "value": "refused below 11 V",
+     "source": "this program"
+    }
+   ],
+   "notes": []
+  },
+  "co_trim": {
+   "what": "The CO trimmer: the base-mixture adjustment, a potentiometer inside the ECU (through a hole) or outside near the relays or coil (signal on pin 2).",
+   "expected": [
+    {
+     "condition": "Turning the trimmer: pin 2",
+     "value": "0-5 V, changing slowly with no jumps",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Display",
+     "value": "raw on most ECUs; counts either side of the ECU's own centre where the factory tester keeps one (170 on the 16v 90K-9B, the 8v Kat 8JD-SJ and the 8v 0A0-F6; 128 on the HF 4WD)",
+     "source": "factory tester sources"
+    }
+   ],
+   "notes": [
+    "The internal trimmer turns only about 270 degrees: go gently, it breaks easily (workshop manual).",
+    "The manual says catalyst cars drop the trimmer for the lambda probe, yet the 8v Kat ROMs still read a trimmer input (ECU's own code (16v ROM))."
+   ]
+  },
+  "lambda_correction": {
+   "what": "The mixture correction the ECU applies from the lambda (oxygen) probe, in closed loop only.",
+   "expected": [
+    {
+     "condition": "Display",
+     "value": "the factory tester draws it as a LEAN-OK-FAT bar over -24 to +24 counts",
+     "source": "factory tester sources"
+    },
+    {
+     "condition": "Warm engine, running: probe on pin 2",
+     "value": "switching continuously between 0.1 and 0.9 V",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Sharp acceleration: probe",
+     "value": "about 0.9 V at once",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Deceleration: probe",
+     "value": "about 0.1-0.2 V",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Steady 2000 rpm: probe",
+     "value": "switching very fast (tens of milliseconds)",
+     "source": "workshop manual"
+    }
+   ],
+   "notes": [
+    "Probe heater: about 4-8 ohm cold, fed from 12 V (workshop manual)."
+   ]
+  },
+  "lambda_factor": {
+   "what": "The mixture factor from the lambda (oxygen) probe on the Evo 2.",
+   "expected": [
+    {
+     "condition": "No correction",
+     "value": "1.00",
+     "source": "IAW Scan 2 and LanciaTrek (derived)"
+    }
+   ],
+   "notes": []
+  },
+  "lambda_closed_loop": {
+   "what": "Whether the ECU is running in closed loop on the lambda probe: 1 = closed loop.",
+   "expected": [
+    {
+     "condition": "Coolant below 75 degC",
+     "value": "the ECU does not check the probe yet",
+     "source": "factory tester sources"
+    }
+   ],
+   "notes": []
+  },
+  "trimram": {
+   "what": "The Evo 2's stored mixture trim, shown by the factory tester as TRIMRAM.",
+   "expected": [
+    {
+     "condition": "Display",
+     "value": "counts either side of 128",
+     "source": "factory tester sources"
+    }
+   ],
+   "notes": []
+  }
+ },
+ "test_help": {
+  "fuel_pump": {
+   "what": "Runs the fuel pump through its relay (ECU pin 28), as the ECU does for a few seconds at every key-on.",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "you should hear the pump run for the whole test, about 30 s",
+     "source": "factory tester sources"
+    },
+    {
+     "condition": "Pin 28, pump off",
+     "value": "about 12 V",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Pin 28, pump running",
+     "value": "0.2-0.7 V (the ECU pulls the relay coil to ground)",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Fuel pressure after the filter",
+     "value": "2.5-3 bar",
+     "source": "workshop manual"
+    }
+   ],
+   "notes": [
+    "Fuel lines must be closed: the pump delivers fuel the whole time (factory tester sources)."
+   ]
+  },
+  "injectors": {
+   "what": "Opens each injector in turn (pins 32, 33, 35 and 18, fed from pin 20).",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "each injector clicks 5 times, in turn",
+     "source": "factory tester sources"
+    },
+    {
+     "condition": "Injector resistance, connector off",
+     "value": "2.4-3 ohm from pin 20 to each injector pin; later versions use 12-18 ohm injectors, and the two are not interchangeable",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "An injector does not click",
+     "value": "check its resistance and wiring; an LED with a resistor from pin 20 to the injector pin flashes when the ECU drives it (shown while cranking)",
+     "source": "workshop manual"
+    }
+   ],
+   "notes": [
+    "To clear the cylinders before an ignition test: fuel pump fuse out, crank with the throttle held wide open, refit the fuse (this program)."
+   ]
+  },
+  "ignition": {
+   "what": "Fires the ignition through the power module (command on pin 25).",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "7 sparks about 1 s apart",
+     "source": "ECU's own code (16v ROM)"
+    },
+    {
+     "condition": "How to see them",
+     "value": "a spark gap between the coil lead and engine earth",
+     "source": "factory tester sources"
+    },
+    {
+     "condition": "Coil, primary / secondary",
+     "value": "0.30-0.50 ohm / 3500-5000 ohm",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Pin 25 while cranking, harness connected",
+     "value": "about 1 V AC",
+     "source": "workshop manual"
+    }
+   ],
+   "notes": [
+    "HT leads must be connected, and there must be no fuel vapour in the cylinders: never run it straight after the injector test without clearing them (this program)."
+   ]
+  },
+  "ignition_1": {
+   "what": "Fires ignition power module 1 (MAE 1).",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "sparks from the coil this module drives; check with a spark gap",
+     "source": "factory tester sources"
+    },
+    {
+     "condition": "Coil, primary / secondary",
+     "value": "0.30-0.50 ohm / 3500-5000 ohm",
+     "source": "workshop manual"
+    }
+   ],
+   "notes": [
+    "HT leads must be connected, and no fuel vapour in the cylinders (factory tester sources)."
+   ]
+  },
+  "ignition_2": {
+   "what": "Fires ignition power module 2 (MAE 2), on the ECUs with two modules.",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "sparks from the coil this module drives; check with a spark gap",
+     "source": "factory tester sources"
+    },
+    {
+     "condition": "Coil, primary / secondary",
+     "value": "0.30-0.50 ohm / 3500-5000 ohm",
+     "source": "workshop manual"
+    }
+   ],
+   "notes": [
+    "HT leads must be connected, and no fuel vapour in the cylinders (factory tester sources)."
+   ]
+  },
+  "vae": {
+   "what": "Pulses the idle air valve (VAE, pin 34), the valve the ECU opens to hold the idle speed.",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "you should hear the VAE ticking",
+     "source": "factory tester sources"
+    },
+    {
+     "condition": "Pin 34, key on",
+     "value": "about 12 V (checks the valve circuit)",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Silent valve",
+     "value": "check the connector and the 12 V on pin 34",
+     "source": "workshop manual"
+    },
+    {
+     "condition": "Idle faults",
+     "value": "the factory tester's procedure lists a blocked or broken VAE among the causes",
+     "source": "factory tester (FLT M23-A)"
+    }
+   ],
+   "notes": []
+  },
+  "overboost": {
+   "what": "Switches the overboost valve (pin 16), the solenoid the ECU uses to raise the boost.",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "you should hear the overboost valve clicking",
+     "source": "factory tester sources"
+    },
+    {
+     "condition": "Click rate",
+     "value": "about 7.6 times a second",
+     "source": "RP Lab, Prograle pinout workbook"
+    }
+   ],
+   "notes": []
+  },
+  "injector_1": {
+   "what": "Opens injector 1 only.",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "injector 1 clicks",
+     "source": "factory tester sources"
+    }
+   ],
+   "notes": [
+    "Fuel is sprayed into the cylinder (factory tester sources)."
+   ]
+  },
+  "injector_2": {
+   "what": "Opens injector 2 only.",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "injector 2 clicks",
+     "source": "factory tester sources"
+    }
+   ],
+   "notes": [
+    "Fuel is sprayed into the cylinder (factory tester sources)."
+   ]
+  },
+  "injector_3": {
+   "what": "Opens injector 3 only.",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "injector 3 clicks",
+     "source": "factory tester sources"
+    }
+   ],
+   "notes": [
+    "Fuel is sprayed into the cylinder (factory tester sources)."
+   ]
+  },
+  "injector_4": {
+   "what": "Opens injector 4 only.",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "injector 4 clicks",
+     "source": "factory tester sources"
+    }
+   ],
+   "notes": [
+    "Fuel is sprayed into the cylinder (factory tester sources)."
+   ]
+  },
+  "consumption_meter": {
+   "what": "Drives the dashboard's fuel-consumption meter output.",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "the consumption-meter warning light comes on",
+     "source": "factory tester sources"
+    }
+   ],
+   "notes": []
+  },
+  "rev_counter": {
+   "what": "Drives the rev counter output (pin 7) with a fixed signal.",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "the rev counter shows about 3750 rpm",
+     "source": "factory tester sources"
+    }
+   ],
+   "notes": []
+  },
+  "canister": {
+   "what": "Opens the canister purge valve, which lets the fuel tank's vapour into the intake.",
+   "expected": [
+    {
+     "condition": "During the test",
+     "value": "you should hear the canister valve",
+     "source": "factory tester sources"
+    }
+   ],
+   "notes": []
+  },
+  "clear_faults": {
+   "what": "Erases the faults stored in the ECU's memory (the factory tester's ERRORS CANCELLATION).",
+   "expected": [
+    {
+     "condition": "After it",
+     "value": "the stored faults are gone; a fault that is still present comes back as soon as the ECU sees it again",
+     "source": "factory tester sources"
+    },
+    {
+     "condition": "Result",
+     "value": "this program reads the faults before and after, and says what was removed",
+     "source": "this program"
+    }
+   ],
+   "notes": []
+  }
+ },
+ "idle_setup": {
+  "source": "Weber-Marelli workshop manual, IAW section",
+  "steps": [
+   {
+    "key": "throttle_pot",
+    "title": "Check the throttle potentiometer",
+    "text": [
+     "Key on, engine off. Measure DC volts between pin 17 and ground.",
+     "Throttle closed: about 0.3 V. Pressing the pedal to the floor: rising to about 4.5-4.8 V, smoothly, with no jump or drop-out anywhere on the way.",
+     "If the idle is unsteady, some versions need the closed-throttle voltage set to 0.150 V."
+    ],
+    "checks": [
+     "Pin 17 reads about 0.3 V with the throttle closed, and rises smoothly when opened"
+    ],
+    "live": [
+     "throttle",
+     "throttle_closed"
+    ],
+    "source": "Weber-Marelli workshop manual, IAW section, p. 9",
+    "optional": false,
+    "engine_running": false,
+    "target": null
+   },
+   {
+    "key": "prepare",
+    "title": "Clean the throttle body and warm the engine",
+    "text": [
+     "Clean the inside of the throttle body bore, the idle adjusting (bypass) screw and its passage.",
+     "Warm the engine up: the radiator fan must have cut in at least once. The manual goes by the fan, not by a coolant temperature."
+    ],
+    "checks": [
+     "The throttle body, the bypass screw and its passage are clean",
+     "The radiator fan has cut in at least once"
+    ],
+    "live": [
+     "coolant_temp",
+     "rpm"
+    ],
+    "source": "Weber-Marelli workshop manual, IAW section, p. 10",
+    "optional": false,
+    "engine_running": false,
+    "target": null
+   },
+   {
+    "key": "bypass",
+    "title": "Unplug the idle valve and set the bypass screw",
+    "text": [
+     "Engine warm and running. Unplug the connector of the idle valve (VAE).",
+     "Turn the bypass screw on the throttle body until the engine runs at about 900 rpm.",
+     "The speed shown when you go on is kept, to compare with in the next step."
+    ],
+    "checks": [
+     "The idle valve connector is unplugged"
+    ],
+    "live": [
+     "rpm"
+    ],
+    "source": "Weber-Marelli workshop manual, IAW section, p. 10",
+    "optional": false,
+    "engine_running": true,
+    "target": {
+     "low": 900.0,
+     "high": 900.0
+    }
+   },
+   {
+    "key": "replug",
+    "title": "Plug the idle valve back in",
+    "text": [
+     "Reconnect the idle valve (VAE).",
+     "The idle speed must not change. If it does, go back a step and set the bypass screw again."
+    ],
+    "checks": [
+     "The idle valve is plugged back in and the idle speed did not change"
+    ],
+    "live": [
+     "rpm"
+    ],
+    "source": "Weber-Marelli workshop manual, IAW section, p. 10",
+    "optional": false,
+    "engine_running": true,
+    "target": {
+     "base_idle": true
+    }
+   },
+   {
+    "key": "vae_drive",
+    "title": "Check that the ECU drives the idle valve",
+    "text": [
+     "Engine running. Measure AC volts between pin 34 and ground: about 6-8 V.",
+     "The idle valve duty below is what the ECU commands. RP Lab expects 20-90 % with the engine running; outside that, look at the bypass screw, air leaks or the valve."
+    ],
+    "checks": [
+     "Pin 34 reads about 6-8 V AC with the engine running"
+    ],
+    "live": [
+     "vae",
+     "rpm"
+    ],
+    "source": "Weber-Marelli workshop manual, IAW section, p. 10; RP Lab for the duty",
+    "optional": false,
+    "engine_running": true,
+    "target": null
+   },
+   {
+    "key": "anti_stall",
+    "title": "Anti-stall screw (only if it has been moved)",
+    "text": [
+     "The anti-stall screw should never be moved. To check it, or to set it after it has been disturbed:",
+     "Clean the throttle body completely. Unhook the pin that links the throttle linkage to the accelerator cable. Warm the engine up and unplug the idle valve (VAE).",
+     "Screw the bypass screw fully in. The engine must keep running at about 650-700 rpm. If it stalls, turn the anti-stall screw just until it keeps running.",
+     "Then set the idle again from step 3."
+    ],
+    "checks": [],
+    "live": [
+     "rpm"
+    ],
+    "source": "Weber-Marelli workshop manual, IAW section, pp. 10-11",
+    "optional": true,
+    "engine_running": false,
+    "target": {
+     "low": 650.0,
+     "high": 700.0
+    }
+   },
+   {
+    "key": "co",
+    "title": "CO mixture (cars with a CO trimmer)",
+    "text": [
+     "The CO trimmer is inside the ECU, reached through a hole, or outside, in the engine bay near the relays or the ignition coil. The internal one turns only about 270 degrees: turn it gently, it breaks easily.",
+     "Key on: between pin 2 and ground there should be 0-5 V, changing slowly with no jumps as the trimmer turns. If it jumps, replace the trimmer.",
+     "Set the CO with an exhaust gas analyser: normally 0.5-1.5 % on these cars.",
+     "Catalyst cars have a lambda probe instead: warm engine running, pin 2 switches continuously between 0.1 and 0.9 V, rising to about 0.9 V at once on sharp acceleration."
+    ],
+    "checks": [],
+    "live": [
+     "co_trim",
+     "lambda_correction"
+    ],
+    "source": "Weber-Marelli workshop manual, IAW section, p. 11",
+    "optional": true,
+    "engine_running": false,
+    "target": null
+   }
+  ]
+ },
+ "wiring_check": {
+  "source": "Weber-Marelli workshop manual, IAW with distributor",
+  "steps": [
+   {
+    "key": "grounds",
+    "title": "ECU grounds",
+    "measures": [
+     {
+      "where": "Pin 19 to ground",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "under 0.3-0.5 Ω"
+     },
+     {
+      "where": "Pin 1 to ground",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "under 0.3-0.5 Ω"
+     },
+     {
+      "where": "Pin 19 to ground, and pin 1 to ground",
+      "meter": "DC volts",
+      "when": "cranking",
+      "expect": "under 0.3-0.4 V"
+     },
+     {
+      "where": "Pin 24 to engine ground",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "connected"
+     }
+    ],
+    "wrong": [
+     "A high reading: the ground straps on the engine block, their bolts and the loom to them.",
+     "Pin 24 is the ignition power module's ground and screens the ignition signal: the ignition misbehaves without it."
+    ],
+    "notes": [
+     "The ECU's grounds are bolted to the engine block."
+    ],
+    "live": [],
+    "tests": [],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, p. 2",
+    "optional": false
+   },
+   {
+    "key": "supply",
+    "title": "Supply and main relay",
+    "measures": [
+     {
+      "where": "Pin 20 to ground",
+      "meter": "DC volts",
+      "when": "key on",
+      "expect": "over 11.8 V"
+     }
+    ],
+    "wrong": [
+     "Low or nothing: the main relay, its fuse and the feed to pin 20. Check the battery and its charging too."
+    ],
+    "notes": [],
+    "live": [
+     "battery"
+    ],
+    "tests": [],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, p. 3",
+    "optional": false
+   },
+   {
+    "key": "fuel_pump",
+    "title": "Fuel pump relay and pump",
+    "measures": [
+     {
+      "where": "Pin 28 to ground",
+      "meter": "DC volts",
+      "when": "key on (the pump runs a few seconds, then stops)",
+      "expect": "about 12 V"
+     },
+     {
+      "where": "Pin 28 to ground",
+      "meter": "DC volts",
+      "when": "cranking",
+      "expect": "about 0.2-0.7 V, and the pump runs"
+     },
+     {
+      "where": "Fuel pressure, gauge right after the fuel filter",
+      "meter": "gauge",
+      "when": "pump running",
+      "expect": "about 2.5-3 bar"
+     },
+     {
+      "where": "The same gauge, left in",
+      "meter": "gauge",
+      "when": "engine off",
+      "expect": "the pressure holds for a long time"
+     }
+    ],
+    "wrong": [
+     "No 12 V at pin 28: the circuit to the pump relay, the relay itself and its fuse.",
+     "Pressure that falls with the engine off: an injector leaking, or the non-return valve in the pump."
+    ],
+    "notes": [
+     "The fuel pump test runs the pump for 30 s, so the pressure can be read without cranking."
+    ],
+    "live": [],
+    "tests": [
+     "fuel_pump"
+    ],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, p. 3",
+    "optional": false
+   },
+   {
+    "key": "vae_supply",
+    "title": "Idle valve (VAE) supply",
+    "measures": [
+     {
+      "where": "Pin 34 to ground",
+      "meter": "DC volts",
+      "when": "key on",
+      "expect": "about 12 V"
+     }
+    ],
+    "wrong": [
+     "Nothing: the idle valve, its connector or the loom between it and pin 34 (the 12 V comes through the valve)."
+    ],
+    "notes": [],
+    "live": [],
+    "tests": [],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, p. 3",
+    "optional": false
+   },
+   {
+    "key": "crank_sensor",
+    "title": "Engine speed sensor (pulley or flywheel)",
+    "measures": [
+     {
+      "where": "Pins 3 and 4",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "600-1000 Ω"
+     },
+     {
+      "where": "Pins 3 and 4",
+      "meter": "AC volts",
+      "when": "cranking",
+      "expect": "about 0.2-1 V"
+     },
+     {
+      "where": "Pins 3 and 1, ECU connector unplugged",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "open circuit (insulated)"
+     }
+    ],
+    "wrong": [
+     "Out of range or no AC while cranking: the sensor, its gap to the pulley or flywheel, or its wiring.",
+     "Not open from pin 3 to pin 1: the sensor or its wiring is shorted to ground."
+    ],
+    "notes": [
+     "The ECU's engine speed should show while cranking."
+    ],
+    "live": [
+     "rpm"
+    ],
+    "tests": [],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, p. 4",
+    "optional": false
+   },
+   {
+    "key": "sync_sensor",
+    "title": "Sync sensor (distributor)",
+    "measures": [
+     {
+      "where": "Pins 5 and 23",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "600-1000 Ω"
+     },
+     {
+      "where": "Pins 5 and 23",
+      "meter": "AC volts",
+      "when": "cranking",
+      "expect": "about 0.18-0.6 V"
+     },
+     {
+      "where": "Pins 5 and 1, ECU connector unplugged",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "open circuit (insulated)"
+     },
+     {
+      "where": "Distributor position",
+      "meter": "marks",
+      "when": "engine off",
+      "expect": "the marks on the fixed and moving parts line up"
+     }
+    ],
+    "wrong": [
+     "Out of range or no AC while cranking: the sensor in the distributor or its wiring.",
+     "Not open from pin 5 to pin 1: the sensor or its wiring is shorted to ground."
+    ],
+    "notes": [
+     "The distributor's position does not change the ignition advance, so any position other than the one on the marks is wrong: it upsets the injection timing."
+    ],
+    "live": [
+     "rpm"
+    ],
+    "tests": [],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, pp. 4-5",
+    "optional": false
+   },
+   {
+    "key": "coolant",
+    "title": "Coolant temperature sensor (NTC)",
+    "measures": [
+     {
+      "where": "Pins 11 and 29",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "2200 Ω at 20 °C, 750 Ω at 50 °C, 200 Ω at 90 °C"
+     },
+     {
+      "where": "Pins 11 and 29",
+      "meter": "DC volts",
+      "when": "key on, engine cold",
+      "expect": "about 2-3 V, falling as the engine warms"
+     },
+     {
+      "where": "Pins 11 and 29",
+      "meter": "DC volts",
+      "when": "key on, engine hot (the fan has cut in)",
+      "expect": "about 0.5-0.6 V"
+     }
+    ],
+    "wrong": [
+     "About 4.5-5 V: the sensor or its wiring is open.",
+     "A resistance off the figures for the engine's temperature: the sensor."
+    ],
+    "notes": [],
+    "live": [
+     "coolant_temp"
+    ],
+    "tests": [],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, pp. 5-6",
+    "optional": false
+   },
+   {
+    "key": "air",
+    "title": "Air temperature sensor (NTC)",
+    "measures": [
+     {
+      "where": "Pins 11 and 31",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "2200 Ω at 20 °C, 750 Ω at 50 °C"
+     },
+     {
+      "where": "Pins 11 and 31",
+      "meter": "DC volts",
+      "when": "key on, engine cold",
+      "expect": "about 2-3 V"
+     },
+     {
+      "where": "Pins 11 and 31",
+      "meter": "DC volts",
+      "when": "key on, engine hot",
+      "expect": "about 1.5-2 V"
+     }
+    ],
+    "wrong": [
+     "About 4.5-5 V: the sensor or its wiring is open.",
+     "A resistance off the figures for the air's temperature: the sensor."
+    ],
+    "notes": [],
+    "live": [
+     "air_temp"
+    ],
+    "tests": [],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, p. 6",
+    "optional": false
+   },
+   {
+    "key": "ignition",
+    "title": "Ignition: ECU output, power module and coil",
+    "measures": [
+     {
+      "where": "Pin 25, loom connected",
+      "meter": "AC volts",
+      "when": "cranking",
+      "expect": "about 1 V (the ECU's command to the module)"
+     },
+     {
+      "where": "Pin 24 to engine ground",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "connected"
+     },
+     {
+      "where": "Coil primary",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "0.30-0.50 Ω"
+     },
+     {
+      "where": "Coil secondary",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "3500-5000 Ω"
+     },
+     {
+      "where": "Power module pin 6 (the command from ECU pin 25)",
+      "meter": "AC volts",
+      "when": "cranking",
+      "expect": "about 0.7-1 V"
+     },
+     {
+      "where": "Power module pin 4",
+      "meter": "DC volts",
+      "when": "key on",
+      "expect": "12 V"
+     },
+     {
+      "where": "Power module pin 1 (to the coil)",
+      "meter": "AC volts",
+      "when": "cranking",
+      "expect": "about 0.7-1 V"
+     },
+     {
+      "where": "LED between power module pins 4 and 1",
+      "meter": "LED",
+      "when": "cranking",
+      "expect": "flashes"
+     }
+    ],
+    "wrong": [
+     "A signal at pin 25 while cranking: the ECU is firing, so the fault is in the ignition outside it (the module, the coil, the leads).",
+     "The LED steady or not flashing, with every other check good: replace the power module."
+    ],
+    "notes": [
+     "Power module pins: 6 command in, 4 supply (12 V with the key on), 2 and 3 ground, 1 coil drive, 5 and 7 unused."
+    ],
+    "live": [
+     "rpm",
+     "advance"
+    ],
+    "tests": [
+     "ignition",
+     "ignition_1"
+    ],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, pp. 6-7",
+    "optional": false
+   },
+   {
+    "key": "throttle_pot",
+    "title": "Throttle potentiometer",
+    "measures": [
+     {
+      "where": "Pin 17 to ground",
+      "meter": "DC volts",
+      "when": "key on, throttle closed",
+      "expect": "about 0.3 V"
+     },
+     {
+      "where": "Pin 17 to ground",
+      "meter": "DC volts",
+      "when": "key on, throttle wide open",
+      "expect": "rising to about 4.5-4.8 V"
+     }
+    ],
+    "wrong": [
+     "Any jump or drop-out on the way from closed to open: the potentiometer's track. The voltage must change smoothly both ways."
+    ],
+    "notes": [
+     "If the idle is unsteady, some versions need the closed-throttle voltage set to 0.150 V (the idle set-up guide's first step)."
+    ],
+    "live": [
+     "throttle"
+    ],
+    "tests": [],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, p. 7",
+    "optional": false
+   },
+   {
+    "key": "map_sensor",
+    "title": "Manifold pressure (MAP) sensor",
+    "measures": [
+     {
+      "where": "Each sensor pin, meter's negative to engine ground",
+      "meter": "DC volts",
+      "when": "key on",
+      "expect": "one 0 V (ground), one 5 V (supply), one a little under 5 V (the signal)"
+     },
+     {
+      "where": "Signal pin, or ECU pin 15",
+      "meter": "DC volts",
+      "when": "key on, engine off",
+      "expect": "about 4.5 V; turbo versions 2-2.4 V"
+     },
+     {
+      "where": "Signal pin, or ECU pin 15",
+      "meter": "DC volts",
+      "when": "idling, read just after a brief blip",
+      "expect": "about 0.5-0.7 V"
+     }
+    ],
+    "wrong": [
+     "No 5 V supply or no ground at the sensor: the loom to the ECU.",
+     "A signal off the figures: the sensor, or its hose (replace it only with the original part, or the reading shifts)."
+    ],
+    "notes": [
+     "The pins on the sensor differ between systems: the 0 V / 5 V / signal test finds them without guessing.",
+     "On the Delta Integrale a second sensor (3 bar) comes in on pin 9."
+    ],
+    "live": [
+     "map",
+     "map_3bar"
+    ],
+    "tests": [],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, pp. 8-9",
+    "optional": false
+   },
+   {
+    "key": "injectors",
+    "title": "Injectors and their circuit",
+    "measures": [
+     {
+      "where": "Pin 20 to pins 32, 33, 35 and 18, ECU connector unplugged",
+      "meter": "ohms",
+      "when": "key off",
+      "expect": "2.4-3 Ω each (later versions: 12-18 Ω each)"
+     },
+     {
+      "where": "LED with a resistor, pin 20 to each of pins 32, 33, 35 and 18",
+      "meter": "LED",
+      "when": "cranking",
+      "expect": "flashes"
+     }
+    ],
+    "wrong": [
+     "One out of range: that injector or its wiring.",
+     "The LED steady or not flashing, with every other check good: replace the ECU.",
+     "The 2.4-3 Ω and the 12-18 Ω injectors are not interchangeable."
+    ],
+    "notes": [
+     "The injector test clicks each injector in turn, so each can be heard or felt."
+    ],
+    "live": [
+     "injection_time"
+    ],
+    "tests": [
+     "injectors"
+    ],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, p. 9",
+    "optional": false
+   },
+   {
+    "key": "vae_drive",
+    "title": "Idle valve (VAE): the ECU's drive",
+    "measures": [
+     {
+      "where": "Pin 34 to ground",
+      "meter": "AC volts",
+      "when": "engine running",
+      "expect": "about 6-8 V"
+     }
+    ],
+    "wrong": [
+     "Nothing with the engine running and the supply good (the idle valve supply step): the ECU's drive.",
+     "To set the idle itself, use the idle set-up guide on the Tests tab."
+    ],
+    "notes": [],
+    "live": [
+     "vae",
+     "rpm"
+    ],
+    "tests": [
+     "vae"
+    ],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, p. 10",
+    "optional": false
+   },
+   {
+    "key": "co_trimmer",
+    "title": "CO trimmer (cars without a catalyst)",
+    "measures": [
+     {
+      "where": "Pin 2 to ground",
+      "meter": "DC volts",
+      "when": "key on, turning the trimmer",
+      "expect": "0-5 V, changing slowly with no jumps"
+     },
+     {
+      "where": "Exhaust CO",
+      "meter": "gas analyser",
+      "when": "warm, idling",
+      "expect": "normally 0.5-1.5 %"
+     }
+    ],
+    "wrong": [
+     "A jump as the trimmer turns: replace the trimmer.",
+     "The trimmer inside the ECU turns only about 270 degrees: turn it gently, it breaks easily."
+    ],
+    "notes": [
+     "The trimmer is inside the ECU, through a hole, or outside in the engine bay near the relays or the coil."
+    ],
+    "live": [
+     "co_trim"
+    ],
+    "tests": [],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, p. 11",
+    "optional": true
+   },
+   {
+    "key": "lambda",
+    "title": "Lambda probe (catalyst cars)",
+    "measures": [
+     {
+      "where": "Probe heater",
+      "meter": "ohms",
+      "when": "engine cold",
+      "expect": "about 4-8 Ω"
+     },
+     {
+      "where": "Pin 2 to ground",
+      "meter": "DC volts",
+      "when": "warm, running",
+      "expect": "switching all the time between 0.1 and 0.9 V"
+     },
+     {
+      "where": "Pin 2 to ground",
+      "meter": "DC volts",
+      "when": "sharp acceleration",
+      "expect": "about 0.9 V at once"
+     },
+     {
+      "where": "Pin 2 to ground",
+      "meter": "DC volts",
+      "when": "deceleration",
+      "expect": "about 0.1-0.2 V"
+     },
+     {
+      "where": "Pin 2 to ground",
+      "meter": "DC volts",
+      "when": "steady 2000 rpm",
+      "expect": "switching very quickly"
+     }
+    ],
+    "wrong": [
+     "Slow or stuck: the probe. It answers in tens of milliseconds, so the switching must be quick."
+    ],
+    "notes": [
+     "Use a fast meter, ideally one with an analogue bar: a slow one hides the switching."
+    ],
+    "live": [
+     "lambda_correction",
+     "lambda_factor",
+     "lambda_closed_loop"
+    ],
+    "tests": [],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, pp. 11-12",
+    "optional": true
+   },
+   {
+    "key": "canister",
+    "title": "Fuel vapour (canister) valve, pneumatic (catalyst cars)",
+    "measures": [
+     {
+      "where": "The valve",
+      "meter": "by eye or vacuum gauge",
+      "when": "idling, throttle closed",
+      "expect": "closed"
+     },
+     {
+      "where": "The valve",
+      "meter": "by eye or vacuum gauge",
+      "when": "throttle opening",
+      "expect": "opening progressively"
+     },
+     {
+      "where": "Thermostatic valve in its vacuum line",
+      "meter": "by eye or vacuum gauge",
+      "when": "engine cold / hot",
+      "expect": "closed cold, open from about 60 °C"
+     }
+    ],
+    "wrong": [
+     "Open at idle, or open with the engine cold: the valve, its vacuum hose or the thermostatic valve (the mixture runs rich)."
+    ],
+    "notes": [],
+    "live": [
+     "coolant_temp",
+     "throttle"
+    ],
+    "tests": [],
+    "source": "Weber-Marelli workshop manual, IAW with distributor, p. 12",
+    "optional": true
+   }
+  ]
+ },
+ "pinouts": {
+  "delta": {
+   "title": "35-pin connector, Delta IAW 04E, 047, 04W, 4WE and 4WG",
+   "rows": [
+    {
+     "pin": "Pin 1",
+     "part": "Power ground (engine block)",
+     "spec": "< 0.3 - 0.5 Ω to ground; < 0.3 - 0.4 V to ground while cranking",
+     "live": null,
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 2",
+     "part": "External CO trimmer, or the lambda sensor on cat cars",
+     "spec": "CO trimmer: 0 - 5 V, changing smoothly as it turns | Lambda: 0.1 - 0.9 V switching fast when warm (heater 4 - 8 Ω cold)",
+     "live": "PIN2_V",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 3",
+     "part": "Engine speed / phase sensor (pulley or flywheel)",
+     "spec": "600 - 1000 Ω across pins 3 and 4; about 0.2 - 1 V AC cranking; open circuit to pin 1 (connector off)",
+     "live": "RPM",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 4",
+     "part": "Engine speed / phase sensor, second wire",
+     "spec": "600 - 1000 Ω to pin 3",
+     "live": null,
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 5",
+     "part": "Synchronisation sensor (distributor)",
+     "spec": "600 - 1000 Ω across pins 5 and 23; about 0.18 - 0.6 V AC cranking; open circuit to pin 1 (connector off)",
+     "live": null,
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 7",
+     "part": "Rev counter output (155 Q4 / F40; on the Evo 2 too)",
+     "spec": "Square wave to the rev counter; about 3750 rpm shown during the P8 rev-counter test",
+     "live": "RPM",
+     "source": "IAW workshop manual pp. 1-12; Prograle pinout workbook v1.2"
+    },
+    {
+     "pin": "Pin 8",
+     "part": "Fiat tester line (signal to the tester)",
+     "spec": "Open-collector transmit line: needs a pull-up (about 1 kΩ to 12 V); ties to pin 27 for a single K-line lead",
+     "live": null,
+     "source": "Prograle pinout workbook v1.2"
+    },
+    {
+     "pin": "Pin 9",
+     "part": "Second absolute pressure (MAP) sensor input (Delta Integrale)",
+     "spec": "RP Lab: auxiliary analogue input on other versions",
+     "live": "MAP2_V",
+     "source": "IAW workshop manual pp. 1-12; RP Lab pin sheets"
+    },
+    {
+     "pin": "Pin 11",
+     "part": "Ground for MAP, TPS, air and water sensors and the Fiat tester",
+     "spec": "Coolant and air sensors measure between pin 11 and pins 29 / 31; centre pin of the 3-pin diagnostic socket",
+     "live": null,
+     "source": "Prograle pinout workbook v1.2; IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 12",
+     "part": "Fault warning lamp output (where fitted)",
+     "spec": "Output for the injection fault lamp",
+     "live": "MIL_STATE",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 13",
+     "part": "Bank Select Strap (F40) / Knock / Aux Input",
+     "spec": "F40 Right Bank 1-4 = GND (<0.2Ω) | Left Bank 5-8 = Open (N/C)",
+     "live": "BANK_ID",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 15",
+     "part": "Manifold pressure (MAP) sensor signal",
+     "spec": "Key on, engine off: about 4.5 V (turbo versions 2 - 2.4 V) | Idle: about 0.5 - 0.7 V, read as the engine returns to idle after a blip",
+     "live": "MAP1_V",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 16",
+     "part": "Overboost (boost) valve",
+     "spec": "Switched by the ECU; clicks about 7.6 times a second in the overboost test",
+     "live": "BOOST_DC",
+     "source": "RP Lab and Prograle pin sheets"
+    },
+    {
+     "pin": "Pin 17",
+     "part": "Throttle potentiometer signal",
+     "spec": "Key on: about 0.3 V closed (0.150 V on some versions for a steadier idle), up to 4.5 - 4.8 V wide open, smooth with no jumps | IAW 026 (Croma, Prisma) inverted: 5 V closed to 0.6 V open",
+     "live": "TPS_V",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 18",
+     "part": "Injector driver (one of four: 32, 33, 35, 18)",
+     "spec": "Connector off: 2.4 - 3 Ω to pin 20 (later 12 - 18 Ω injectors; the two are not interchangeable); an LED with resistor from pin 20 flashes when cranking",
+     "live": "INJ_MS",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 19",
+     "part": "Power ground (engine block)",
+     "spec": "< 0.3 - 0.5 Ω to ground; < 0.3 - 0.4 V to ground while cranking",
+     "live": null,
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 20",
+     "part": "+12 V supply through the main relay",
+     "spec": "> 11.8 V with the key at MAR (run); also the common feed of the injectors",
+     "live": "BATT_V",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 21",
+     "part": "Air-conditioning request (idle compensation)",
+     "spec": "From the A/C, to hold the idle with the compressor on (red plug near the injection relays) | RP Lab: boost-pot wiper on non-P8 ECUs",
+     "live": "AC_FLAG",
+     "source": "IAW workshop manual pp. 1-12; RP Lab pin sheets"
+    },
+    {
+     "pin": "Pin 22",
+     "part": "Knock sensor input (where fitted)",
+     "spec": "Signal from the knock sensor",
+     "live": "KNOCK_CNT",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 23",
+     "part": "Synchronisation sensor, second wire",
+     "spec": "600 - 1000 Ω to pin 5",
+     "live": null,
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 24",
+     "part": "Ground for the ignition power module (screen)",
+     "spec": "Must be grounded to the engine: needed for the ignition to work",
+     "live": null,
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 25",
+     "part": "Ignition power module command",
+     "spec": "About 1 V AC cranking, harness connected | Module: 6 command in, 4 +12 V key on, 2 and 3 ground, 1 coil, 5 and 7 free; coil primary 0.30 - 0.50 Ω, secondary 3500 - 5000 Ω",
+     "live": "IGN_DEG",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 26",
+     "part": "Second ignition power module command (155 Q4 and F40 only)",
+     "spec": "About 1 V AC cranking",
+     "live": "IGN_DEG",
+     "source": "IAW workshop manual pp. 13-17 (155 Q4 / F40)"
+    },
+    {
+     "pin": "Pin 27",
+     "part": "Fiat tester line (on the Evo 2 also the instrument panel)",
+     "spec": "Pairs with pin 8 at the 3-pin diagnostic socket; not the boost valve (that is pin 16)",
+     "live": null,
+     "source": "Prograle pinout workbook v1.2"
+    },
+    {
+     "pin": "Pin 28",
+     "part": "Fuel pump relay command",
+     "spec": "Key on: the pump runs a few seconds then stops; about 12 V with the pump off, 0.2 - 0.7 V while it runs (cranking) | Fuel pressure 2.5 - 3 bar after the filter",
+     "live": "FP_STATE",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 29",
+     "part": "Coolant temperature sensor (NTC), to pin 11",
+     "spec": "2200 Ω at 20 °C, 750 Ω at 50 °C, 200 Ω at 90 °C | Key on: 2 - 3 V cold, 0.5 - 0.6 V hot, 4.5 - 5 V open circuit",
+     "live": "ECT_V",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 30",
+     "part": "+5 V sensor feed (MAP and TPS)",
+     "spec": "4.90V - 5.10V DC at KOEO and running",
+     "live": null,
+     "source": "Scan Tool Improvement Plan pin fixes (RP Lab and Prograle sheets)"
+    },
+    {
+     "pin": "Pin 31",
+     "part": "Air temperature sensor (NTC), to pin 11",
+     "spec": "2200 Ω at 20 °C, 750 Ω at 50 °C | Key on: 2 - 3 V cold, 1.5 - 2 V hot, 4.5 - 5 V open circuit",
+     "live": "IAT_V",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 32",
+     "part": "Injector driver (one of four: 32, 33, 35, 18)",
+     "spec": "Connector off: 2.4 - 3 Ω to pin 20 (later 12 - 18 Ω injectors)",
+     "live": "INJ_MS",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 33",
+     "part": "Injector driver (one of four: 32, 33, 35, 18)",
+     "spec": "Connector off: 2.4 - 3 Ω to pin 20 (later 12 - 18 Ω injectors)",
+     "live": "INJ_MS",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 34",
+     "part": "VAE idle air valve",
+     "spec": "About 12 V key on (circuit continuity); about 6 - 8 V AC with the engine running",
+     "live": "VAE_DC",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 35",
+     "part": "Injector driver (one of four: 32, 33, 35, 18)",
+     "spec": "Connector off: 2.4 - 3 Ω to pin 20 (later 12 - 18 Ω injectors)",
+     "live": "INJ_MS",
+     "source": "IAW workshop manual pp. 1-12"
+    }
+   ]
+  },
+  "f40": {
+   "title": "35-pin connector, IAW 04F (Ferrari F40)",
+   "rows": [
+    {
+     "pin": "Pin 12",
+     "part": "F40 Asymmetric Output: Right=Tachometer | Left=N/C",
+     "spec": "Right Bank (Pin 13=GND) drives Veglia Tachometer; Left Bank unused",
+     "live": "RPM",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 13",
+     "part": "F40 Bank Hardware Strap Identification",
+     "spec": "Right Bank 1-4: Grounded to Pin 1 (0V) | Left Bank 5-8: Floating (N/C, 5V)",
+     "live": "BANK_ID",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 14",
+     "part": "F40 Overboost Warning Lamp Driver",
+     "spec": "Right Bank 1-4: Drives dash Overboost Lamp above 2.15 bar abs",
+     "live": "MIL_STATE",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 16",
+     "part": "F40 Secondary Air Injection Solenoid (US Kat)",
+     "spec": "Controlled during cold start cat warm-up cycle",
+     "live": null,
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 34",
+     "part": "F40 Asymmetric Output: Right=VAE Idle | Left=Amal Boost",
+     "spec": "Right Bank 1-4 Pin 34 = VAE Idle Motor | Left Bank 5-8 Pin 34 = Amal Valve!",
+     "live": "VAE_DC",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 1",
+     "part": "Power ground (engine block)",
+     "spec": "< 0.3 - 0.5 Ω to ground; < 0.3 - 0.4 V to ground while cranking",
+     "live": null,
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 2",
+     "part": "External CO trimmer, or the lambda sensor on cat cars",
+     "spec": "CO trimmer: 0 - 5 V, changing smoothly as it turns | Lambda: 0.1 - 0.9 V switching fast when warm (heater 4 - 8 Ω cold)",
+     "live": "PIN2_V",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 3",
+     "part": "Engine speed / phase sensor (pulley or flywheel)",
+     "spec": "600 - 1000 Ω across pins 3 and 4; about 0.2 - 1 V AC cranking; open circuit to pin 1 (connector off)",
+     "live": "RPM",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 4",
+     "part": "Engine speed / phase sensor, second wire",
+     "spec": "600 - 1000 Ω to pin 3",
+     "live": null,
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 5",
+     "part": "Synchronisation sensor (distributor)",
+     "spec": "600 - 1000 Ω across pins 5 and 23; about 0.18 - 0.6 V AC cranking; open circuit to pin 1 (connector off)",
+     "live": null,
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 7",
+     "part": "Rev counter output (155 Q4 / F40; on the Evo 2 too)",
+     "spec": "Square wave to the rev counter; about 3750 rpm shown during the P8 rev-counter test",
+     "live": "RPM",
+     "source": "IAW workshop manual pp. 1-12; Prograle pinout workbook v1.2"
+    },
+    {
+     "pin": "Pin 8",
+     "part": "Fiat tester line (signal to the tester)",
+     "spec": "Open-collector transmit line: needs a pull-up (about 1 kΩ to 12 V); ties to pin 27 for a single K-line lead",
+     "live": null,
+     "source": "Prograle pinout workbook v1.2"
+    },
+    {
+     "pin": "Pin 9",
+     "part": "Second absolute pressure (MAP) sensor input (Delta Integrale)",
+     "spec": "RP Lab: auxiliary analogue input on other versions",
+     "live": "MAP2_V",
+     "source": "IAW workshop manual pp. 1-12; RP Lab pin sheets"
+    },
+    {
+     "pin": "Pin 11",
+     "part": "Ground for MAP, TPS, air and water sensors and the Fiat tester",
+     "spec": "Coolant and air sensors measure between pin 11 and pins 29 / 31; centre pin of the 3-pin diagnostic socket",
+     "live": null,
+     "source": "Prograle pinout workbook v1.2; IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 15",
+     "part": "Manifold pressure (MAP) sensor signal",
+     "spec": "Key on, engine off: about 4.5 V (turbo versions 2 - 2.4 V) | Idle: about 0.5 - 0.7 V, read as the engine returns to idle after a blip",
+     "live": "MAP1_V",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 17",
+     "part": "Throttle potentiometer signal",
+     "spec": "Key on: about 0.3 V closed (0.150 V on some versions for a steadier idle), up to 4.5 - 4.8 V wide open, smooth with no jumps | IAW 026 (Croma, Prisma) inverted: 5 V closed to 0.6 V open",
+     "live": "TPS_V",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 18",
+     "part": "Injector driver (one of four: 32, 33, 35, 18)",
+     "spec": "Connector off: 2.4 - 3 Ω to pin 20 (later 12 - 18 Ω injectors; the two are not interchangeable); an LED with resistor from pin 20 flashes when cranking",
+     "live": "INJ_MS",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 19",
+     "part": "Power ground (engine block)",
+     "spec": "< 0.3 - 0.5 Ω to ground; < 0.3 - 0.4 V to ground while cranking",
+     "live": null,
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 20",
+     "part": "+12 V supply through the main relay",
+     "spec": "> 11.8 V with the key at MAR (run); also the common feed of the injectors",
+     "live": "BATT_V",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 21",
+     "part": "Air-conditioning request (idle compensation)",
+     "spec": "From the A/C, to hold the idle with the compressor on (red plug near the injection relays) | RP Lab: boost-pot wiper on non-P8 ECUs",
+     "live": "AC_FLAG",
+     "source": "IAW workshop manual pp. 1-12; RP Lab pin sheets"
+    },
+    {
+     "pin": "Pin 22",
+     "part": "Knock sensor input (where fitted)",
+     "spec": "Signal from the knock sensor",
+     "live": "KNOCK_CNT",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 23",
+     "part": "Synchronisation sensor, second wire",
+     "spec": "600 - 1000 Ω to pin 5",
+     "live": null,
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 24",
+     "part": "Ground for the ignition power module (screen)",
+     "spec": "Must be grounded to the engine: needed for the ignition to work",
+     "live": null,
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 25",
+     "part": "Ignition power module command",
+     "spec": "About 1 V AC cranking, harness connected | Module: 6 command in, 4 +12 V key on, 2 and 3 ground, 1 coil, 5 and 7 free; coil primary 0.30 - 0.50 Ω, secondary 3500 - 5000 Ω",
+     "live": "IGN_DEG",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 26",
+     "part": "Second ignition power module command (155 Q4 and F40 only)",
+     "spec": "About 1 V AC cranking",
+     "live": "IGN_DEG",
+     "source": "IAW workshop manual pp. 13-17 (155 Q4 / F40)"
+    },
+    {
+     "pin": "Pin 27",
+     "part": "Fiat tester line (on the Evo 2 also the instrument panel)",
+     "spec": "Pairs with pin 8 at the 3-pin diagnostic socket; not the boost valve (that is pin 16)",
+     "live": null,
+     "source": "Prograle pinout workbook v1.2"
+    },
+    {
+     "pin": "Pin 28",
+     "part": "Fuel pump relay command",
+     "spec": "Key on: the pump runs a few seconds then stops; about 12 V with the pump off, 0.2 - 0.7 V while it runs (cranking) | Fuel pressure 2.5 - 3 bar after the filter",
+     "live": "FP_STATE",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 29",
+     "part": "Coolant temperature sensor (NTC), to pin 11",
+     "spec": "2200 Ω at 20 °C, 750 Ω at 50 °C, 200 Ω at 90 °C | Key on: 2 - 3 V cold, 0.5 - 0.6 V hot, 4.5 - 5 V open circuit",
+     "live": "ECT_V",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 30",
+     "part": "+5 V sensor feed (MAP and TPS)",
+     "spec": "4.90V - 5.10V DC at KOEO and running",
+     "live": null,
+     "source": "Scan Tool Improvement Plan pin fixes (RP Lab and Prograle sheets)"
+    },
+    {
+     "pin": "Pin 31",
+     "part": "Air temperature sensor (NTC), to pin 11",
+     "spec": "2200 Ω at 20 °C, 750 Ω at 50 °C | Key on: 2 - 3 V cold, 1.5 - 2 V hot, 4.5 - 5 V open circuit",
+     "live": "IAT_V",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 32",
+     "part": "Injector driver (one of four: 32, 33, 35, 18)",
+     "spec": "Connector off: 2.4 - 3 Ω to pin 20 (later 12 - 18 Ω injectors)",
+     "live": "INJ_MS",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 33",
+     "part": "Injector driver (one of four: 32, 33, 35, 18)",
+     "spec": "Connector off: 2.4 - 3 Ω to pin 20 (later 12 - 18 Ω injectors)",
+     "live": "INJ_MS",
+     "source": "IAW workshop manual pp. 1-12"
+    },
+    {
+     "pin": "Pin 35",
+     "part": "Injector driver (one of four: 32, 33, 35, 18)",
+     "spec": "Connector off: 2.4 - 3 Ω to pin 20 (later 12 - 18 Ω injectors)",
+     "live": "INJ_MS",
+     "source": "IAW workshop manual pp. 1-12"
+    }
+   ]
+  },
+  "iaw06": {
+   "title": "35-pin connector, IAW 06, 08, 16 and 18",
+   "rows": [
+    {
+     "pin": "Pin 1",
+     "part": "Ignition Coil 1 Low-Side Driver (Cyl 1-4)",
+     "spec": "Primary 0.4 - 0.8 Ω; Secondary 4000 - 6000 Ω",
+     "live": "IGN_DEG",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 2",
+     "part": "Diagnostic L-Line (1200-Baud Init Input)",
+     "spec": "Pulled high to +12V; 5-baud or 1200-baud wake-up",
+     "live": null,
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 4",
+     "part": "Idle Stepper Motor Phase A",
+     "spec": "Bipolar stepper winding ~50 - 60 Ω",
+     "live": "VAE_DC",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 5",
+     "part": "Idle Stepper Motor Phase B",
+     "spec": "Bipolar stepper winding ~50 - 60 Ω",
+     "live": "VAE_DC",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 11",
+     "part": "Crankshaft 60-2 Phonic Wheel VR Sensor (+)",
+     "spec": "550 - 950 Ω across Pins 11 & 28; >0.4V AC cranking",
+     "live": "RPM",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 13",
+     "part": "Engine Coolant Temp Sensor (ECT - NTC)",
+     "spec": "2200Ω @ 20°C | 200Ω @ 90°C (2.5V Cold / 0.55V Hot)",
+     "live": "ECT_V",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 14",
+     "part": "Regulated +5.0V Sensor Reference",
+     "spec": "4.90V - 5.10V DC (feeds MAP and TPS)",
+     "live": null,
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 15",
+     "part": "Diagnostic K-Line (Bidirectional Serial Data)",
+     "spec": "1200 baud ISO broadcast -> 9600 baud active polling",
+     "live": null,
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 16",
+     "part": "Sensor Ground Reference",
+     "spec": "< 0.05V to Power Ground Pin 17/34",
+     "live": null,
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 17",
+     "part": "Power Ground (Engine Block)",
+     "spec": "< 0.3 Ω to battery negative / block",
+     "live": null,
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 18",
+     "part": "Single-Point (SPI) or Bank Injector Driver",
+     "spec": "SPI: 1.2 - 1.6 Ω (16F) | MPI: 13 - 16 Ω (8F/18F)",
+     "live": "INJ_MS",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 19",
+     "part": "Ignition Coil 2 Low-Side Driver (Cyl 2-3)",
+     "spec": "Wasted spark pair 2-3",
+     "live": "IGN_DEG",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 29",
+     "part": "Heated Lambda Sensor Signal Input",
+     "spec": "0.10V - 0.90V DC oscillating at closed-loop",
+     "live": "PIN2_V",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 30",
+     "part": "Throttle Position Sensor (TPS PF1C/PF2C) Wiper",
+     "spec": "0.35V Closed | 4.50V WOT",
+     "live": "TPS_V",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 31",
+     "part": "Intake Air Temp Sensor (IAT - NTC)",
+     "spec": "2200Ω @ 20°C (2.5V Cold / 1.6V Hot)",
+     "live": "IAT_V",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 32",
+     "part": "Manifold Absolute Pressure (MAP) Sensor",
+     "spec": "4.4 - 4.7V KOEO NA | 1.1 - 1.5V Idle",
+     "live": "MAP1_V",
+     "source": "unsourced (v4 table)"
+    },
+    {
+     "pin": "Pin 35",
+     "part": "Main Relay +12V Supply",
+     "spec": "> 11.8V KOEO; > 13.5V Running",
+     "live": "BATT_V",
+     "source": "unsourced (v4 table)"
+    }
+   ]
+  }
+ },
+ "pin_reads": {
+  "MAP1_V": [
+   "map"
+  ],
+  "MAP2_V": [
+   "map_3bar"
+  ],
+  "TPS_V": [
+   "throttle"
+  ],
+  "ECT_V": [
+   "coolant_temp"
+  ],
+  "IAT_V": [
+   "air_temp"
+  ],
+  "PIN2_V": [
+   "co_trim",
+   "lambda_correction",
+   "lambda_factor"
+  ],
+  "BATT_V": [
+   "battery"
+  ],
+  "VAE_DC": [
+   "vae"
+  ],
+  "BOOST_DC": [
+   "overboost_command"
+  ],
+  "RPM": [
+   "rpm"
+  ],
+  "INJ_MS": [
+   "injection_time"
+  ],
+  "IGN_DEG": [
+   "advance"
+  ]
+ },
+ "pin_status": {
+  "AC_FLAG": "A/C on",
+  "KNOCK_CNT": "Knock retard active"
+ }
+}

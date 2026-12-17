@@ -1,0 +1,16 @@
+# Logs and captures produced while using the suite
+*.csv
+*.log
+# ...except the golden-vector fixtures, which are test data
+!rust/crates/iaw-core/tests/golden/*.csv
+
+# EPROM dumps can be proprietary; add specific reference .bin files deliberately with `git add -f`
+*.bin
+*.rom
+
+# Bench gate reports (they name your lead and ECU)
+bench_reports/
+
+# Rust build output
+rust/target/
+rust/tools/bin/

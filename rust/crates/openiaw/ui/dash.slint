@@ -1,0 +1,323 @@
+// The Dashboard: a copy of the Delta's instrument cluster, driven by the live values (src/cluster.rs works out
+// what it shows and draws its static parts as paths, in design units of 720 x 214). It keeps its own
+// black-and-yellow look, as on the car, with a dimmer night mode; the page around it follows the design kit.
+
+import { CheckBox } from "std-widgets.slint";
+import { Palette, Fonts, Sizes, SectionHeading, Btn } from "theme.slint";
+
+export struct DashShape {
+    commands: string,
+    width: float,
+    colour: int,
+    fill: bool,
+}
+
+export struct DashLabel {
+    x: float,
+    y: float,
+    text: string,
+    size: float,
+    colour: int,
+}
+
+export struct DashNeedle {
+    cx: float,
+    cy: float,
+    length: float,
+    width: float,
+    // degrees clockwise from 12 o'clock
+    angle: float,
+    stale: bool,
+}
+
+export struct DashLamp {
+    x: float,
+    y: float,
+    r: float,
+    stroke: string,
+    stroke-width: float,
+    fill: string,
+    text: string,
+    tx: float,
+    ty: float,
+    tsize: float,
+    lens: color,
+    ink: color,
+    tip: string,
+}
+
+export struct DashPeak {
+    x: float,
+    y: float,
+    shown: bool,
+}
+
+export struct DashReading {
+    label: string,
+    value: string,
+}
+
+component Cluster inherits Rectangle {
+    in property <[DashShape]> shapes;
+    in property <[DashLabel]> labels;
+    in property <[DashNeedle]> needles;
+    in property <[DashLamp]> lamps;
+    in property <[DashPeak]> peaks;
+    in property <bool> night;
+    in property <string> clock;
+    in property <string> throttle-text;
+    in-out property <string> tip;
+    callback reset-peaks();
+
+    property <float> s: Math.min(root.width / 720px, root.height / 214px);
+    property <length> ox: (root.width - 720px * root.s) / 2;
+    property <length> oy: (root.height - 214px * root.s) / 2;
+    property <length> u: 1px * root.s;
+
+    pure function colour(i: int) -> color {
+        if root.night {
+            return i == 0 ? #94731a : i == 1 ? #77726a : i == 2 ? #9e2a22 : i == 3 ? #a85616 : i == 4 ? #18191a
+                : i == 5 ? #18191a : i == 6 ? #0c0c0c : i == 7 ? #030303 : i == 8 ? #666666 : i == 9 ? #1c1c1c
+                : i == 10 ? #888888 : i == 11 ? #bbbbbb : i == 12 ? #1c1d1f : i == 13 ? #060606 : #333333;
+        }
+        return i == 0 ? #e9b51f : i == 1 ? #ece6d6 : i == 2 ? #e0362c : i == 3 ? #f07a1e : i == 4 ? #26272a
+            : i == 5 ? #2a2b2d : i == 6 ? #121212 : i == 7 ? #050505 : i == 8 ? #666666 : i == 9 ? #1c1c1c
+            : i == 10 ? #888888 : i == 11 ? #bbbbbb : i == 12 ? #4b4d50 : i == 13 ? #0b0b0b : #333333;
+    }
+
+    background: root.night ? #0b0b0c : #1b1c1e;
+    border-radius: Sizes.radius;
+    clip: true;
+
+    // the panel
+    Rectangle {
+        x: root.ox;
+        y: root.oy;
+        width: 720 * root.u;
+        height: 214 * root.u;
+        background: root.colour(12);
+        border-radius: 12 * root.u;
+    }
+    for sh in root.shapes: Path {
+        x: root.ox;
+        y: root.oy;
+        width: 720 * root.u;
+        height: 214 * root.u;
+        viewbox-width: 720;
+        viewbox-height: 214;
+        fit: fill;
+        commands: sh.commands;
+        fill: sh.fill ? root.colour(sh.colour) : transparent;
+        stroke: sh.fill ? transparent : root.colour(sh.colour);
+        stroke-width: sh.fill ? 0px : sh.width * root.u;
+    }
+    for l in root.labels: Text {
+        x: root.ox + l.x * root.u - self.width / 2;
+        y: root.oy + l.y * root.u - self.height / 2;
+        text: l.text;
+        font-family: Fonts.condensed;
+        font-size: Math.max(6px, l.size * root.u);
+        color: root.colour(l.colour);
+    }
+    // the odometer drums: the session time and the throttle angle
+    Text {
+        x: root.ox + 103 * root.u - self.width / 2;
+        y: root.oy + 73.5 * root.u - self.height / 2;
+        text: root.clock == "" ? "00:00:00" : root.clock;
+        font-family: Fonts.mono;
+        font-size: Math.max(6px, 11 * root.u);
+        color: root.night ? #9a9a9a : #f2f2f2;
+    }
+    Text {
+        x: root.ox + 103 * root.u - self.width / 2;
+        y: root.oy + 133.5 * root.u - self.height / 2;
+        text: root.throttle-text;
+        font-family: Fonts.mono;
+        font-size: Math.max(6px, 11 * root.u);
+        color: root.night ? #9a9a9a : #f2f2f2;
+    }
+    // the trip-reset knob resets the peak markers
+    knob := TouchArea {
+        x: root.ox + 63 * root.u;
+        y: root.oy + 164 * root.u;
+        width: 20 * root.u;
+        height: 20 * root.u;
+        mouse-cursor: pointer;
+        clicked => {
+            root.reset-peaks();
+        }
+        changed has-hover => {
+            if self.has-hover {
+                root.tip = "Reset the peak markers";
+            } else if root.tip == "Reset the peak markers" {
+                root.tip = "";
+            }
+        }
+    }
+    // lamps
+    for lamp in root.lamps: Rectangle {
+        x: root.ox + (lamp.x - lamp.r) * root.u;
+        y: root.oy + (lamp.y - lamp.r) * root.u;
+        width: 2 * lamp.r * root.u;
+        height: 2 * lamp.r * root.u;
+        border-radius: self.width / 2;
+        background: lamp.lens;
+        border-width: Math.max(1px, 1.5 * root.u);
+        border-color: #1a1a1a;
+        ta := TouchArea {
+            changed has-hover => {
+                if self.has-hover {
+                    root.tip = lamp.tip;
+                } else if root.tip == lamp.tip {
+                    root.tip = "";
+                }
+            }
+        }
+    }
+    for lamp in root.lamps: Path {
+        x: root.ox;
+        y: root.oy;
+        width: 720 * root.u;
+        height: 214 * root.u;
+        viewbox-width: 720;
+        viewbox-height: 214;
+        fit: fill;
+        commands: lamp.stroke == "" ? "M 0 0" : lamp.stroke;
+        stroke: lamp.ink;
+        stroke-width: lamp.stroke-width * root.u;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+    for lamp in root.lamps: Path {
+        x: root.ox;
+        y: root.oy;
+        width: 720 * root.u;
+        height: 214 * root.u;
+        viewbox-width: 720;
+        viewbox-height: 214;
+        fit: fill;
+        commands: lamp.fill == "" ? "M 0 0" : lamp.fill;
+        fill: lamp.ink;
+    }
+    for lamp in root.lamps: Text {
+        x: root.ox + lamp.tx * root.u - self.width / 2;
+        y: root.oy + lamp.ty * root.u - self.height / 2;
+        text: lamp.text;
+        font-family: Fonts.sans;
+        font-weight: 600;
+        font-size: Math.max(6px, lamp.tsize * root.u);
+        color: lamp.ink;
+    }
+    // the needles: a rounded bar from the pivot, turned about the pivot
+    for n in root.needles: Rectangle {
+        x: root.ox + n.cx * root.u - self.width / 2;
+        y: root.oy + n.cy * root.u - self.height;
+        width: n.width * root.u;
+        height: n.length * root.u;
+        border-radius: self.width / 2;
+        background: n.stale ? (root.night ? #444444 : #6e6e6e) : (root.night ? #b3761a : #f2a51d);
+        transform-rotation: n.angle * 1deg;
+        transform-origin: { x: self.width / 2, y: self.height };
+    }
+    for n in root.needles: Rectangle {
+        x: root.ox + (n.cx - n.width * 2.2) * root.u;
+        y: root.oy + (n.cy - n.width * 2.2) * root.u;
+        width: n.width * 4.4 * root.u;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.colour(13);
+        border-width: 1px;
+        border-color: #333333;
+    }
+    for p in root.peaks: Rectangle {
+        visible: p.shown;
+        x: root.ox + (p.x - 2.6) * root.u;
+        y: root.oy + (p.y - 2.6) * root.u;
+        width: 5.2 * root.u;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.colour(2);
+    }
+}
+
+export component DashScreen inherits VerticalLayout {
+    in property <[DashShape]> shapes;
+    in property <[DashLabel]> labels;
+    in property <[DashNeedle]> needles;
+    in property <[DashLamp]> lamps;
+    in property <[DashPeak]> peaks;
+    in property <[DashReading]> readings;
+    in property <string> clock;
+    in property <string> throttle-text;
+    in property <bool> connected;
+    in-out property <bool> night;
+    callback night-changed();
+    callback reset-peaks();
+    property <string> tip;
+
+    padding: Sizes.space-xl;
+    spacing: Sizes.space-m;
+    SectionHeading {
+        vertical-stretch: 0;
+        title: "Dashboard";
+        caption: "The Delta's cluster, driven by the ECU's own readings. A needle with no fresh reply drops to its stop in grey, and a lamp this ECU cannot drive stays dark. Point at a lamp to see what it means; the trip knob resets the red peak markers.";
+    }
+    Cluster {
+        vertical-stretch: 1;
+        min-height: 200px;
+        shapes: root.shapes;
+        labels: root.labels;
+        needles: root.needles;
+        lamps: root.lamps;
+        peaks: root.peaks;
+        night: root.night;
+        clock: root.clock;
+        throttle-text: root.throttle-text;
+        tip <=> root.tip;
+        reset-peaks => {
+            root.reset-peaks();
+        }
+    }
+    // what the lamp under the pointer means
+    Text {
+        vertical-stretch: 0;
+        text: root.tip != "" ? root.tip : root.connected ? "" : "Not connected: the needles rest on their stops.";
+        height: 22px;
+        color: Palette.ink;
+        overflow: elide;
+    }
+    HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: Sizes.space-xl;
+        alignment: start;
+        for r in root.readings: VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: r.label;
+                font-family: Fonts.condensed;
+                font-size: Sizes.column-head;
+                color: Palette.grey;
+            }
+            Text {
+                text: r.value;
+                font-family: Fonts.condensed;
+                font-weight: 600;
+                font-size: Sizes.live-value;
+                color: Palette.ink;
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            CheckBox {
+                text: "Night";
+                checked <=> root.night;
+                toggled => {
+                    root.night-changed();
+                }
+            }
+        }
+    }
+}

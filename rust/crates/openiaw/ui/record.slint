@@ -1,0 +1,223 @@
+// Recording a session and playing a recording back. A recording is the v5 log (a CSV) the former Python version
+// also wrote, so its recordings still play.
+
+import { Palette, Fonts, Sizes, SectionHeading, Btn, Chip } from "theme.slint";
+
+export struct RecordingRow {
+    name: string,
+    detail: string,
+    path: string,
+}
+
+// The recordings in the recordings folder, newest first, on the Connect screen.
+export component RecordingsList inherits VerticalLayout {
+    in property <[RecordingRow]> rows;
+    in property <string> folder;
+    in property <bool> enabled;
+    callback replay(string);
+    callback open-other();
+    callback open-folder();
+    spacing: Sizes.space-s;
+    SectionHeading {
+        title: "Replay a recording";
+        caption: "A replay shows a recorded session on every screen, as if it were live. Nothing is sent to any ECU, and the tests stay off.";
+    }
+    if root.rows.length == 0: Text {
+        text: "No recordings yet. Press Record in the bar above while connected, and they are saved in " + root.folder + ".";
+        wrap: word-wrap;
+        color: Palette.grey;
+    }
+    for r in root.rows: VerticalLayout {
+        HorizontalLayout {
+            padding-top: Sizes.space-xs;
+            padding-bottom: Sizes.space-xs;
+            spacing: Sizes.space-m;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: r.name;
+                    color: Palette.ink;
+                    overflow: elide;
+                }
+                Text {
+                    text: r.detail;
+                    font-size: Sizes.caption;
+                    color: Palette.grey;
+                    overflow: elide;
+                }
+            }
+            Btn {
+                text: "Replay";
+                key: r.path;
+                enabled: root.enabled;
+                clicked => {
+                    root.replay(r.path);
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Palette.hairline;
+        }
+    }
+    HorizontalLayout {
+        spacing: Sizes.space-m;
+        alignment: start;
+        Btn {
+            text: "Open a recording kept elsewhere";
+            enabled: root.enabled;
+            clicked => {
+                root.open-other();
+            }
+        }
+        Btn {
+            text: "Show the recordings folder";
+            clicked => {
+                root.open-folder();
+            }
+        }
+    }
+}
+
+// The whole recording as a bar: ink up to where the replay is, a tick for each event (a gap in the data, a test).
+// A click or a drag sends the replay there.
+component Timeline inherits Rectangle {
+    in property <float> position;
+    in property <float> duration;
+    in property <[float]> marks;
+    callback seek(float);
+    min-height: Sizes.target-min;
+    accessible-role: slider;
+    accessible-label: "Position in the recording";
+    accessible-value: Math.round(root.position) + " of " + Math.round(root.duration) + " seconds";
+    property <float> fraction: root.duration > 0 ? Math.clamp(root.position / root.duration, 0, 1) : 0;
+    property <length> pad: 8px;
+    property <length> track: self.width - 2 * self.pad;
+    Rectangle {
+        x: root.pad;
+        y: (parent.height - self.height) / 2;
+        width: root.track;
+        height: 8px;
+        border-radius: 4px;
+        background: Palette.row-note;
+        border-width: 1px;
+        border-color: Palette.hairline;
+    }
+    Rectangle {
+        x: root.pad;
+        y: (parent.height - self.height) / 2;
+        width: root.track * root.fraction;
+        height: 8px;
+        border-radius: 4px;
+        background: Palette.ink;
+    }
+    for m in root.marks: Rectangle {
+        x: root.pad + root.track * m - 1px;
+        y: (parent.height - self.height) / 2 - 10px;
+        width: 2px;
+        height: 8px;
+        background: Palette.grey;
+    }
+    Rectangle {
+        x: root.pad + root.track * root.fraction - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: Palette.white;
+        border-width: 3px;
+        border-color: Palette.ink;
+    }
+    touch := TouchArea {
+        function at(px: length) -> float {
+            return Math.clamp((px - root.pad) / root.track, 0, 1) * root.duration;
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                root.seek(self.at(self.mouse-x));
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.seek(self.at(self.mouse-x));
+            }
+        }
+    }
+}
+
+// The replay's controls, under the status strip on every screen while a recording plays.
+export component ReplayBar inherits Rectangle {
+    in property <bool> paused;
+    in property <bool> finished;
+    in property <float> position;
+    in property <float> duration;
+    in property <[float]> marks;
+    in property <int> speed-index;
+    in property <[string]> speeds;
+    in property <string> time-text;
+    in property <string> event-text;
+    callback play-pause();
+    callback seek(float);
+    callback speed(int);
+    background: Palette.white;
+    VerticalLayout {
+        padding-left: Sizes.space-xl;
+        padding-right: Sizes.space-xl;
+        padding-top: Sizes.space-s;
+        padding-bottom: Sizes.space-s;
+        spacing: Sizes.space-xs;
+        HorizontalLayout {
+            spacing: Sizes.space-m;
+            Btn {
+                width: 112px;
+                text: root.finished ? "Play again" : root.paused ? "Play" : "Pause";
+                primary: true;
+                clicked => {
+                    root.play-pause();
+                }
+            }
+            Timeline {
+                horizontal-stretch: 1;
+                position: root.position;
+                duration: root.duration;
+                marks: root.marks;
+                seek(t) => {
+                    root.seek(t);
+                }
+            }
+            Text {
+                text: root.time-text;
+                font-family: Fonts.mono;
+                color: Palette.ink;
+                vertical-alignment: center;
+            }
+        }
+        HorizontalLayout {
+            spacing: Sizes.space-s;
+            Text {
+                text: "Speed";
+                font-family: Fonts.condensed;
+                font-size: Sizes.column-head;
+                color: Palette.grey;
+                vertical-alignment: center;
+            }
+            for s[i] in root.speeds: Chip {
+                text: s;
+                key: s;
+                selected: i == root.speed-index;
+                clicked => {
+                    root.speed(i);
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.event-text;
+                color: Palette.grey;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                overflow: elide;
+            }
+        }
+    }
+}

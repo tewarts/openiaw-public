@@ -1,0 +1,162 @@
+// Two ECUs side by side, for the twin-ECU cars (Ferrari F40: one IAW 04F for each bank). Read only.
+
+import { ScrollView } from "std-widgets.slint";
+import { Palette, Fonts, Sizes, SectionHeading, ColumnHead, Notice } from "theme.slint";
+
+export struct BankRow {
+    label: string,
+    first: string,
+    second: string,
+    // second minus first, empty when either has no fresh reading
+    diff: string,
+    unit: string,
+}
+
+// one of the F40's cross-bank checks; level 0 good, 1 warn, 2 fault, 3 no data
+export struct F40Check {
+    name: string,
+    level: int,
+    text: string,
+    source: string,
+}
+
+export component BothScreen inherits ScrollView {
+    in property <string> first-name;
+    in property <string> second-name;
+    in property <string> first-head: "First lead";
+    in property <string> second-head: "Second lead";
+    in property <bool> f40;
+    in property <[F40Check]> checks;
+    in property <[BankRow]> rows;
+
+    VerticalLayout {
+        padding: Sizes.space-xl;
+        spacing: Sizes.space-m;
+        alignment: start;
+        SectionHeading {
+            title: "Both ECUs";
+            caption: "Two ECUs on two leads, read by read. On the Ferrari F40 each bank of cylinders has its own ECU; the two should read close to each other on the shared sensors (engine speed, the pressure, the temperatures, the battery). The second ECU is read only here: no tests and no recording.";
+        }
+        if !root.f40: Notice {
+            kind: 0;
+            text: "Which ECU runs which bank is set in the loom, not sent by the ECU, so the columns are named by lead. For an F40, say which bank the first lead is on, on the Connect screen: the columns are then named by bank and the cross-bank checks run.";
+        }
+        if root.f40: Notice {
+            kind: 0;
+            text: "Banks as you set them on the Connect screen: the ECU does not send its bank. Which loom pin sets the bank is not confirmed by our sources. The three checks below are rules of thumb, not factory limits. The F40's ID frame is not yet known, so both ECUs are read as early IAWs, read only, with no tests.";
+        }
+        Text {
+            text: root.first-head + ": " + root.first-name + "\n" + root.second-head + ": " + root.second-name;
+            color: Palette.ink;
+        }
+        if root.f40: VerticalLayout {
+            spacing: Sizes.space-s;
+            ColumnHead {
+                text: "Cross-bank checks";
+            }
+            for c in root.checks: HorizontalLayout {
+                spacing: Sizes.space-m;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                Rectangle {
+                    width: 96px;
+                    height: 26px;
+                    border-radius: 4px;
+                    border-width: c.level == 3 ? 1px : 0px;
+                    border-color: Palette.hairline;
+                    background: c.level == 2 ? Palette.red : c.level == 1 ? Palette.ink : c.level == 0 ? Palette.row-note : transparent;
+                    Text {
+                        text: c.level == 0 ? "In step" : c.level == 1 ? "Check" : c.level == 2 ? "Out of step" : "No data";
+                        color: c.level == 1 || c.level == 2 ? Palette.white : c.level == 3 ? Palette.grey : Palette.ink;
+                        font-family: Fonts.condensed;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Text {
+                        text: c.name;
+                        font-weight: 600;
+                        color: Palette.ink;
+                    }
+                    Text {
+                        text: c.text;
+                        wrap: word-wrap;
+                        color: Palette.ink;
+                    }
+                    Text {
+                        text: "Limit from: " + c.source;
+                        color: Palette.grey;
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: Sizes.space-m;
+            padding-top: Sizes.space-s;
+            ColumnHead {
+                width: 220px;
+                text: "Reading";
+            }
+            ColumnHead {
+                width: 200px;
+                text: root.f40 ? (root.first-head == "Right bank (cylinders 1-4)" ? "Right bank" : "Left bank") : "First lead";
+            }
+            ColumnHead {
+                width: 200px;
+                text: root.f40 ? (root.second-head == "Right bank (cylinders 1-4)" ? "Right bank" : "Left bank") : "Second lead";
+            }
+            ColumnHead {
+                width: 120px;
+                text: root.f40 ? "Difference" : "Second - first";
+            }
+            ColumnHead {
+                text: "Unit";
+            }
+        }
+        for row in root.rows: VerticalLayout {
+            HorizontalLayout {
+                spacing: Sizes.space-m;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                Text {
+                    width: 220px;
+                    text: row.label;
+                    color: Palette.ink;
+                }
+                Text {
+                    width: 200px;
+                    text: row.first;
+                    font-family: Fonts.mono;
+                    color: row.first == "not read" || row.first == "no fresh reading" ? Palette.grey : Palette.ink;
+                }
+                Text {
+                    width: 200px;
+                    text: row.second;
+                    font-family: Fonts.mono;
+                    color: row.second == "not read" || row.second == "no fresh reading" ? Palette.grey : Palette.ink;
+                }
+                Text {
+                    width: 120px;
+                    text: row.diff;
+                    font-family: Fonts.mono;
+                    color: Palette.ink;
+                }
+                Text {
+                    text: row.unit;
+                    color: Palette.grey;
+                }
+            }
+            Rectangle {
+                height: 1px;
+                background: Palette.hairline-light;
+            }
+        }
+        if root.rows.length == 0: Text {
+            text: "No readings yet from either ECU.";
+            color: Palette.grey;
+        }
+    }
+}

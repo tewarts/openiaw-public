@@ -1,0 +1,219 @@
+{
+  "schema": 1,
+  "family": "iaw-early-b380",
+  "label": "Weber-Marelli IAW early (Delta HF 4WD, Integrale 8v, 8v Kat, 16v, Evo 1)",
+  "protocol": "fiat-single-byte",
+  "version": "2026-12-17.2",
+  "family_code": "B3 80",
+  "max_read_cmd": "0x18",
+  "id": {
+    "baud": 5000,
+    "framing": "1 start, 8 data LSB first, 3 stop; bit-banged with the serial unit off",
+    "burst_ms": 18.4,
+    "query": null,
+    "note": "No ID-by-query registers: commands past the read table return code bytes. A missed burst means a manual (read-only) pick.",
+    "source": "16v ROM ID routine $C1A3 (also i8V $C119, i16VEVO $C1B7)",
+    "confidence": "rom"
+  },
+  "link": {
+    "baud": 7812.5,
+    "fallback_baud": 7680,
+    "reply_timeout_ms": 300,
+    "retries": 3,
+    "gap_ms": 10,
+    "wake_up": null,
+    "never_hold_line_low": "A K-line held low for about 3 ticks of 65.5 ms before the first byte puts the ECU in pulse-code mode with its serial unit off",
+    "note": "The ECU does not echo read commands; any echo is the adapter's loopback. The factory tester allows about 1 s and 15 retries.",
+    "source": "FLT M6-A serial set-up (RMCR $05) and exchange $84A3; 16v ROM dispatcher $C30C",
+    "confidence": "rom"
+  },
+  "reads": {
+    "rpm": {
+      "cmd": ["0x01", "0x02"], "bits": 16, "unit": "rpm",
+      "formula": {"type": "reciprocal", "k": 30000000},
+      "note": "The ECU does not latch the two bytes: read high, low, high again. The factory tester takes the pair when both high bytes match; with the engine running the value changes between reads, so this program reads the bytes back to back and settles a change of one across a byte boundary from the low byte (comms/link.py)",
+      "golden": "m6b_turbo/rpm",
+      "source": "FLT M6-B conversion routine (golden vectors)", "confidence": "factory"
+    },
+    "injection_time": {
+      "cmd": ["0x03", "0x04"], "bits": 16, "unit": "ms",
+      "formula": {"type": "linear", "a": 0.004, "b": 0},
+      "golden": "m6b_turbo/injection_ms",
+      "source": "FLT M6-B conversion routine (golden vectors)", "confidence": "factory"
+    },
+    "advance": {
+      "cmd": "0x05", "bits": 8, "unit": "deg BTDC",
+      "formula": {"type": "linear", "a": 0.25, "b": 0},
+      "golden": "m6b_turbo/advance_deg",
+      "source": "FLT M6-B conversion routine (golden vectors)", "confidence": "factory"
+    },
+    "map": {
+      "cmd": "0x06", "bits": 8, "unit": "mmHg",
+      "formula": {"type": "linear", "a": 6.4161, "b": 45, "round": "floor"},
+      "switch_to": {"read": "map_3bar", "above_raw": 210, "requires": "second_map", "source": "FLT M6-A pressure page $8216 (CMPA #$D3, BCC: raw 211 and up, with config bit 5)", "confidence": "factory"},
+      "note": "ECU sends it already linearised. Turbo sensor (APS 02/03, 2.16 bar)",
+      "golden": "m6b_turbo/map_turbo_mmhg",
+      "source": "FLT M6-B conversion routine (golden vectors); offset 45, not the hobby tools' 45.63", "confidence": "factory"
+    },
+    "air_temp": {
+      "cmd": "0x07", "bits": 8, "unit": "degC",
+      "formula": {"type": "table", "table": "temp_flt_m6b", "scale": 0.1},
+      "plausible_raw": [30, 215],
+      "golden": "m6b_turbo/air_temp_c",
+      "source": "FLT M6-B conversion routine (golden vectors); fault thresholds from 16v ROM $EB5C", "confidence": "factory"
+    },
+    "coolant_temp": {
+      "cmd": "0x08", "bits": 8, "unit": "degC",
+      "formula": {"type": "table", "table": "temp_flt_m6b", "scale": 0.1},
+      "plausible_raw": [30, 215],
+      "golden": "m6b_turbo/coolant_temp_c",
+      "source": "FLT M6-B conversion routine (golden vectors); fault thresholds from 16v ROM $EB5C", "confidence": "factory"
+    },
+    "throttle": {
+      "cmd": "0x09", "bits": 8, "unit": "deg",
+      "formula": {"type": "piecewise", "split": 170, "below": {"a": 0.1848, "b": -1.41}, "above": {"a": 0.7058, "b": -90}},
+      "plausible_raw": [3, 252],
+      "golden": "m6b_turbo/throttle_deg",
+      "source": "FLT M6-B conversion routine (golden vectors); upper slope also in Prograle's ROM work", "confidence": "factory"
+    },
+    "battery": {
+      "cmd": "0x0A", "bits": 8, "unit": "V",
+      "formula": {"type": "linear", "a": 0.0625, "b": 0},
+      "golden": "m6b_turbo/battery_v",
+      "source": "FLT M6-B conversion routine (golden vectors)", "confidence": "factory"
+    },
+    "co_trim": {
+      "cmd": "0x0B", "bits": 8, "unit": "counts",
+      "formula": {"type": "raw"},
+      "note": "Raw, as FLT M6-B shows it. The older modules show raw minus a centre they keep per ECU; the variants whose centre is known carry it as an override (counts from centre). For the others the centre is not known",
+      "golden": "m6b_turbo/co_trim_raw",
+      "source": "FLT M6-B conversion routine (golden vectors); centres: FLT M6-A per-ECU table $C9B4 + index (code $8AA0), FLT M1-C table $C198 + index (code $898D)", "confidence": "factory"
+    },
+    "injection_phase": {
+      "cmd": "0x0C", "bits": 8, "unit": "deg",
+      "formula": {"type": "linear", "a": -22.5, "b": 720},
+      "note": "M6-A (1989) shows the same scale in 90-degree steps (720 - 90 x floor(raw / 4)) and stops at 270 from raw 20; values below 270 (raw above 20) are M6-B's only. What the angle is measured from is not checked on an engine",
+      "golden": "m6b_turbo/injection_phase_deg",
+      "source": "FLT M6-B conversion routine (golden vectors); FLT M6-A page $83D7 run over every raw value agrees at each 90-degree step (golden m6a_display)", "confidence": "factory"
+    },
+    "vae": {
+      "cmd": ["0x0D", "0x0E"], "bits": 16, "unit": "%",
+      "formula": {"type": "linear", "a": 0.008, "b": 0},
+      "note": "Over 100 % means the valve is self-cleaning. 20-90 % expected while running (RP Lab)",
+      "golden": "m6b_turbo/vae_pct",
+      "source": "FLT M6-B conversion routine (golden vectors)", "confidence": "factory"
+    },
+    "fault_0f": {
+      "cmd": "0x0F", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault",
+      "source": "16v ROM table $ED65 (RAM $CE); FLT M6-A fault monitor", "confidence": "rom"
+    },
+    "fault_10": {
+      "cmd": "0x10", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault",
+      "source": "16v ROM table $ED65 (RAM $CF); FLT M6-A fault monitor", "confidence": "rom"
+    },
+    "fault_11": {
+      "cmd": "0x11", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault",
+      "source": "16v ROM table $ED65 (RAM $D8); FLT M6-A fault monitor", "confidence": "rom"
+    },
+    "lambda_correction": {
+      "cmd": "0x12", "bits": 8, "unit": "counts", "requires": ["lambda"],
+      "formula": {"type": "linear", "a": 1, "b": -128},
+      "note": "Signed correction, drawn by the factory as a LEAN-OK-FAT bar over +/-24 counts, only in closed loop",
+      "source": "FLT M6-A lambda page", "confidence": "factory"
+    },
+    "lambda_closed_loop": {
+      "cmd": "0x14", "bits": 8, "unit": "flag", "requires": ["lambda"],
+      "formula": {"type": "bit", "bit": 7},
+      "source": "FLT M6-A lambda page (0x14 bit 7)", "confidence": "factory"
+    },
+    "raw_12": {
+      "cmd": "0x12", "bits": 8, "unit": "raw", "requires": ["ram_group_12_14"], "formula": {"type": "raw"},
+      "note": "16v RAM $A7; meaning not yet traced", "source": "16v ROM table $ED65", "confidence": "rom"
+    },
+    "raw_13": {
+      "cmd": "0x13", "bits": 8, "unit": "raw", "requires": ["ram_group_12_14"], "formula": {"type": "raw"},
+      "note": "16v RAM $A8; meaning not yet traced", "source": "16v ROM table $ED65", "confidence": "rom"
+    },
+    "raw_14": {
+      "cmd": "0x14", "bits": 8, "unit": "raw", "requires": ["ram_group_12_14"], "formula": {"type": "raw"},
+      "note": "16v RAM $AF; meaning not yet traced", "source": "16v ROM table $ED65", "confidence": "rom"
+    },
+    "fault_15": {
+      "cmd": "0x15", "bits": 8, "unit": "bits", "formula": {"type": "raw"}, "role": "fault", "requires": ["second_map"],
+      "source": "16v ROM table $ED65 (RAM $1821); FLT M6-A config bit 0", "confidence": "rom"
+    },
+    "map_3bar": {
+      "cmd": "0x16", "bits": 8, "unit": "mmHg", "requires": ["second_map"],
+      "formula": {"type": "linear", "a": 9.273, "b": 31},
+      "note": "Second (3-bar, APS 05/01) sensor; the factory reads it right after 0x06",
+      "golden": "m6b_turbo/map_3bar_mmhg",
+      "source": "FLT M6-B conversion routine (golden vectors)", "confidence": "factory"
+    },
+    "overboost_command": {
+      "cmd": ["0x17", "0x18"], "bits": 16, "unit": "%", "requires": ["overboost_cmd"],
+      "formula": {"type": "linear", "a": 0.00300003, "b": 0},
+      "note": "100 % = 33,333",
+      "golden": "m6b_turbo/overboost_pct",
+      "source": "FLT M6-B conversion routine (golden vectors)", "confidence": "factory"
+    }
+  },
+  "faults": {
+    "confirm_reads": 3, "confirm_source": "FLT cartridges: a bit must be seen on 3 or 4 consecutive passes before the tester reports it",
+    "views": {"active": ["0x0F", "0x10", "0x11", "0x15"]},
+    "stored": null,
+    "clear": null,
+    "clear_note": "No clear command: a fault stays set after the signal is good again and clears at the next key-off (the ECU keeps faults in RAM). Seen running the 16v ROM in the simulator.",
+    "reason_polarity": {"1": "signal stuck low (short to ground?)", "0": "signal stuck high (open circuit or short to +5 V?)", "source": "16v ROM range checks $EB5C; IAWDiag agrees", "confidence": "rom"},
+    "layouts": {
+      "early-iaw": {
+        "bits": [
+          {"reg": "0x0F", "bit": 0, "name": "Cam (phase) sensor", "reason": {"reg": "0x11", "bit": 6, "words": {"1": "reason bit set (what it means for this sensor is not proven)", "0": "reason bit clear (what it means for this sensor is not proven)"}}, "help": "Cam sensor wiring on pins 5 and 23; air gap 0.2-0.4 mm", "source": "FLT M6-A fault monitor; 16v ROM sync code", "confidence": "rom"},
+          {"reg": "0x0F", "bit": 1, "name": "Error in sequence", "help": "Cam timing against crank, trigger gaps and resistances; cycle the key and try again", "source": "FLT M6-A fault monitor", "confidence": "factory"},
+          {"reg": "0x0F", "bit": 2, "name": "Air temperature sensor", "reason": {"reg": "0x11", "bit": 1}, "help": "Check the sensor resistance against the factory table and the wiring to pin 31", "source": "FLT M6-A; 16v ROM $EB5C (raw < 30 or > 215)", "confidence": "rom"},
+          {"reg": "0x0F", "bit": 3, "name": "Knock sensor", "requires": ["knock"], "help": "Wiring on pins 6 and 22", "source": "FLT M6-A (turbo ECUs without config bit 4)", "confidence": "factory"},
+          {"reg": "0x0F", "bit": 4, "name": "Coolant temperature sensor", "reason": {"reg": "0x11", "bit": 2}, "help": "Check the sensor resistance against the factory table and the wiring to pin 29", "source": "FLT M6-A; 16v ROM $EB5C (raw < 30 or > 215)", "confidence": "rom"},
+          {"reg": "0x0F", "bit": 5, "name": "Lambda sensor", "requires": ["lambda"], "help": "Engine must exceed 75 degC before the probe is checked", "source": "FLT M6-A (lambda ECUs)", "confidence": "factory"},
+          {"reg": "0x0F", "bit": 6, "name": "Pressure (MAP) sensor", "reason": {"reg": "0x11", "bit": 7}, "help": "Hose, connector, 5 V feed on pin 30, ground on pin 11", "source": "FLT M6-A; 16v ROM $EB5C (raw <= 1 or >= 253)", "confidence": "rom"},
+          {"reg": "0x0F", "bit": 7, "name": "Throttle sensor", "reason": {"reg": "0x11", "bit": 3}, "help": "Connector, 5 V feed on pin 30, ground on pin 11; move the throttle slowly", "source": "FLT M6-A; 16v ROM $EB5C (raw <= 2 or >= 253)", "confidence": "rom"},
+          {"reg": "0x10", "bit": 7, "name": "TDC / rpm sensor", "reason": {"reg": "0x11", "bit": 5, "words": {"1": "reason bit set (what it means for this sensor is not proven)", "0": "reason bit clear (what it means for this sensor is not proven)"}}, "help": "Wiring on pins 3 and 4; air gap 1-1.2 mm", "source": "FLT M6-A and M1-C fault monitors", "confidence": "factory"},
+          {"reg": "0x15", "bit": 0, "name": "Pressure sensor 3 bar", "requires": ["second_map"], "reason": {"reg": "0x15", "bit": 1}, "source": "FLT M6-A (config bit 5); 16v ROM $EB5C", "confidence": "rom"},
+          {"reg": "0x15", "bit": 2, "name": "Pressure sensors swapped", "requires": ["second_map"], "source": "FLT M6-A guided diagnosis", "confidence": "factory"},
+          {"reg": "0x15", "bit": 3, "name": "Pressure signals not coherent", "requires": ["second_map"], "source": "FLT M6-A guided diagnosis", "confidence": "factory"}
+        ],
+        "status_bits": [
+          {"reg": "0x10", "bit": 0, "name": "ECU in diagnostic mode (always set)", "source": "16v ROM (forced to 1)", "confidence": "rom"},
+          {"reg": "0x10", "bit": 3, "name": "Throttle at idle or wide open (at or below learned idle, or above raw 210)", "source": "16v ROM", "confidence": "rom"},
+          {"reg": "0x10", "bit": 4, "name": "High vacuum, no load", "source": "16v ROM (MAP below 0x30 or 0x37)", "confidence": "rom"}
+        ],
+        "self_test": {"0x0F": "0x00", "0x10": "0x01", "0x11": "0x00", "note": "A clean ECU at key-on reads 00 01 00 (RP Lab: no errors, diagnostic mode)", "source": "RP Lab; 16v ROM", "confidence": "independent"}
+      }
+    },
+    "layout": "early-iaw"
+  },
+  "tests": {
+    "unlock": null,
+    "ack": "echo",
+    "done": "0xFF",
+    "abort": "0xFF",
+    "note": "Seen running the 16v, 16v MK2, Evo 1, 8v Kat and Evo 8v Kat ROMs in the simulator (dispatch at 16v $C3A9): 0x80-0x84 are echoed, run, and end with the ECU sending 0xFF; 0xFF during a test aborts it within about 3 ms (the SCI interrupt jumps to the common exit at $C3E1), and 0xFF when idle is echoed and does nothing else. Other bit-7 bytes (0x85-0xFE, including 0xAA) get no echo and run nothing. Reads are not answered while a test runs.",
+    "reads_during_test": false,
+    "end_by": "ecu",
+    "items": [
+      {"id": "fuel_pump", "byte": "0x80", "label": "Fuel pump", "duration_s": 30.06, "help": "You should hear the pump run for 30 seconds", "warning": "Fuel lines must be closed", "source": "16v ROM routine $EEA7; FLT M6-A and M6-B", "confidence": "rom"},
+      {"id": "injectors", "byte": "0x81", "label": "Injectors", "duration_s": 19.64, "help": "Each injector should click 5 times, in turn", "warning": "Fuel is sprayed into the cylinders; confirm they are cleared before any ignition test", "source": "16v ROM routine $EF0E; FLT M6-A and M6-B", "confidence": "rom"},
+      {"id": "ignition", "byte": "0x82", "label": "Ignition", "duration_s": 6.86, "help": "7 sparks about 1 s apart; check with a spark gap between coil and engine earth", "warning": "HT leads must be connected; no fuel vapour in the cylinders", "source": "16v ROM routine $EF61; FLT M6-A and M6-B", "confidence": "rom"},
+      {"id": "vae", "byte": "0x83", "label": "Idle valve (VAE)", "duration_s": 4.96, "help": "You should hear the VAE ticking", "source": "16v ROM routine $EFC2; FLT M6-A and M6-B", "confidence": "rom"},
+      {"id": "overboost", "byte": "0x84", "label": "Overboost valve", "duration_s": 4.96, "help": "You should hear the overboost valve clicking", "source": "16v ROM routine $F029; FLT M6-A and M6-B", "confidence": "rom"}
+    ]
+  },
+  "variants": [
+    {"frame": "55 B3 80 AD 08 3D", "label": "Delta Integrale 16v, IAW 04W, WH4W.08 90K-9B", "max_read_cmd": "0x18", "features": ["second_map", "overboost_cmd", "knock", "ram_group_12_14"], "rom": "i16VMK1.bin", "rom_read_table": "0x2D65", "read_overrides": {"co_trim": {"formula": {"type": "linear", "a": 1, "b": -170}, "unit": "counts from centre", "note": "Counts from this ECU's centre, 170", "source": "FLT M6-A per-ECU table $C9B4 + index 7 (code $8AA0, shown as raw - centre)", "confidence": "factory"}}, "source": "Fiat Tester Module Application Guide 1995; FLT M6-A record 7; 16v ROM", "confidence": "rom"},
+    {"frame": "55 B3 80 23 89 34", "label": "Delta Integrale 16v, IAW 04W, WH4W.08 90M-9C", "max_read_cmd": "0x18", "features": ["second_map", "overboost_cmd", "knock", "ram_group_12_14"], "rom": "i16VMK2.bin", "rom_read_table": "0x2D75", "source": "Fiat Tester Module Application Guide 1995; FLT M6-B record (identical to 90K-9B)", "confidence": "factory"},
+    {"frame": "55 B3 80 02 91 9B", "label": "Delta Integrale Evo 1 16v, IAW 4WE, WH4WE.08 90P-9D", "max_read_cmd": "0x18", "features": ["second_map", "overboost_cmd", "knock", "ram_group_12_14"], "rom": "i16VEVO.bin", "rom_read_table": "0x2D75", "note": "Factory tester needs a manual pick (Skip ISO) for this ECU", "source": "Fiat Tester Module Application Guide 1995; FLT M19-A record; 16v Evo ROM read table", "confidence": "factory"},
+    {"frame": "55 B3 80 AE 08 3E", "label": "Delta Integrale 8v Kat, IAW 047, WH47.08 8JD-SJ", "max_read_cmd": "0x14", "features": ["lambda"], "rom": "i8VKATMK1.bin", "rom_read_table": "0x29F5", "read_overrides": {"co_trim": {"formula": {"type": "linear", "a": 1, "b": -170}, "unit": "counts from centre", "note": "Counts from this ECU's centre, 170", "source": "FLT M6-A per-ECU table $C9B4 + index 8 (code $8AA0, shown as raw - centre)", "confidence": "factory"}}, "source": "Fiat Tester Module Application Guide 1995; FLT M6-A record 8; 8v Kat ROM read table", "confidence": "rom"},
+    {"frame": "55 B3 80 20 10 38", "label": "Delta Integrale 8v Kat, IAW 047, WH47.08 8PI-SS", "max_read_cmd": "0x14", "features": ["lambda"], "note": "The forzavx / LanciaTrek FAQ value 55 B3 80 20 1C 38 is a typo (fails the checksum)", "source": "Fiat Tester Module Application Guide 1995; FLT M6-B", "confidence": "factory"},
+    {"frame": "55 B3 80 04 91 9D", "label": "Delta Integrale Evo 8v Kat, IAW 047, WH47.08 8PP-SU", "max_read_cmd": "0x14", "features": ["lambda"], "rom": "i8VEVOKAT.bin", "rom_read_table": "0x2F8D", "note": "Factory tester needs a manual pick (Skip ISO) for this ECU", "source": "Fiat Tester Module Application Guide 1995; FLT M19-A record; ROM", "confidence": "factory"},
+    {"frame": "55 B3 80 08 07 97", "label": "Delta Integrale 8v, IAW 04E, WH4E.03 0A0-F6", "max_read_cmd": "0x11", "features": [], "rom": "i8V.bin", "rom_read_table": "0x1F76", "note": "Read table ends at 0x11; the CO trimmer's centre is M1-C's; the other scalings are the M6 family's and are not yet checked against the M1-C cartridge", "read_overrides": {"co_trim": {"formula": {"type": "linear", "a": 1, "b": -170}, "unit": "counts from centre", "note": "Counts from this ECU's centre, 170", "source": "FLT M1-C per-ECU table $C198 + index 17 (code $898D, shown as raw - centre at $82F7)", "confidence": "factory"}}, "source": "Fiat Tester Module Application Guide 1995; FLT M1-C; 8v ROM read table", "confidence": "factory"},
+    {"frame": "55 B3 80 85 86 13", "label": "Delta HF 4WD, IAW 04E/02, WH4E.03 085-F6", "max_read_cmd": "0x11", "features": [], "rom": "i8VHF4WD.bin", "rom_read_table": "0x1F93", "read_overrides": {"co_trim": {"formula": {"type": "linear", "a": 1, "b": -128}, "unit": "counts from centre", "note": "Counts from this ECU's centre, 128", "source": "FLT M1-C per-ECU table $C198 + index 6 (code $898D, shown as raw - centre at $82F7)", "confidence": "factory"}}, "note": "Read table ends at 0x11; the CO trimmer's centre is M1-C's (128); the other scalings are the M6 family's and are not yet checked against the M1-C cartridge", "source": "Fiat Tester Module Application Guide 1995; FLT M1-C; HF 4WD ROM read table", "confidence": "factory"}
+  ]
+}

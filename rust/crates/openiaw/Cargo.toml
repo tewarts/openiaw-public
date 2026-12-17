@@ -1,0 +1,28 @@
+[package]
+name = "openiaw"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+build = "build.rs"
+description = "The OpenIAW program window"
+
+[dependencies]
+slint = "1.19.1"
+iaw-core.workspace = true
+iaw-sim.workspace = true
+# the --snapshot check writes the window as PNG files
+png = "0.18"
+indexmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# local time for recording names and their start time
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# the Windows file picker for opening a recording kept elsewhere
+rfd = { version = "0.15", default-features = false }
+# Copy the summary (the wiring check) to the clipboard
+arboard = { version = "3", default-features = false }
+
+[build-dependencies]
+slint-build = "1.19.1"
