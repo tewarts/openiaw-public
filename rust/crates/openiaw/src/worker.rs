@@ -113,6 +113,7 @@ fn open(choice: PortChoice, families: &Families, clock: Arc<dyn Clock>) -> Resul
         PortChoice::Replay(_) => Err("a replay has no port".into()),
         PortChoice::Named(name) => {
             let port = open_port(&name).map_err(|e| format!("Could not open {name}: {e}"))?;
+            let (port, _) = crate::capture::wrap(port, &name, "IAW");
             Ok((Link::new(port, clock), ID_WINDOW_S))
         }
     }

@@ -5,6 +5,7 @@
 
 pub mod actuator;
 pub mod burst;
+pub mod capture;
 pub mod eprom;
 pub mod leadcheck;
 pub mod f40;

@@ -16,8 +16,52 @@ formulas from per-family definition files, and runs actuator tests only through 
 > a way to stop the test. You use them at your own risk. The KWP2000 screen and the F40 support are the least
 > tested parts. OpenIAW does not write or flash ECUs.
 
-The program is written in Rust, in [rust/](rust/). Build and run it as [rust/README.md](rust/README.md) says, or
-install a release from the repository's Releases page.
+## A quick look
+
+All of these were taken on the built-in simulators, which run the ECUs' own ROM code. No car is needed to try
+OpenIAW: pick a simulator in **Lead or simulator** on the Connect screen.
+
+**1. Connect.** Turn the ignition off, press Connect, then turn the ignition on. The ECU sends its identity at key-on,
+and OpenIAW picks the formulas for that exact ECU. The Identification screen shows what it found.
+
+**2. Live values,** scaled with the factory tester's own formulas. Each tile shows the value, the sensor's signal
+voltage where it is known, and a short trend. A ? opens what the value should read and where to measure it.
+
+![Live values](rust/docs/screenshots/live-values.png)
+
+**3. Scope,** for any four values over the last 10 to 120 seconds, with Freeze to hold a moment.
+
+![Scope](rust/docs/screenshots/scope.png)
+
+**4. Dashboard,** the Delta's instrument cluster driven by the ECU's readings, with peak markers and warning lamps.
+
+![Dashboard](rust/docs/screenshots/dashboard.png)
+
+**5. Fault memory,** current and stored faults with what each one means and what to check. Clearing them asks
+first.
+
+**6. Workshop,** the workshop manual's idle set-up and wiring check step by step, with the live value that goes
+with each step, and the 35-pin reference.
+
+![Workshop](rust/docs/screenshots/workshop.png)
+
+**7. Actions that change the car.** The actuator tests are switched off until you switch them on, and each one
+checks the engine is stopped and asks you to confirm first.
+
+![Tests, switched off](rust/docs/screenshots/tests-locked.png)
+
+**8. Later Marelli ECUs** (Ducati, Aprilia, Moto Guzzi) on the KWP2000 screen: identity, values and faults.
+
+![KWP2000](rust/docs/screenshots/kwp2000.png)
+
+Also: **Record** saves a session for replay, and the **raw capture** switch on the Connect screen saves every byte
+on the wire, which is how an ECU OpenIAW cannot read yet (the F40's) gets understood. The **EPROM** screen opens
+a chip image and shows its maps.
+
+## Getting it
+
+Download the installer or the zip from the repository's **Releases** page (Windows). The program is written in
+Rust, in [rust/](rust/); to build it yourself, follow [rust/README.md](rust/README.md).
 
 - **Using it:** [rust/docs/USER_GUIDE.md](rust/docs/USER_GUIDE.md) (connecting, the simulators, tests and how they
   are kept safe, recordings, the EPROM tools)

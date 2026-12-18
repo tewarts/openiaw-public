@@ -1999,7 +1999,7 @@ dependencies = [
 
 [[package]]
 name = "iaw-bench"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "chrono",
  "ctrlc",
@@ -2011,7 +2011,7 @@ dependencies = [
 
 [[package]]
 name = "iaw-core"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "indexmap",
  "serde",
@@ -2022,7 +2022,7 @@ dependencies = [
 
 [[package]]
 name = "iaw-sim"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "iaw-core",
  "serde",
@@ -3176,7 +3176,7 @@ dependencies = [
 
 [[package]]
 name = "openiaw"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "arboard",
  "chrono",
@@ -3193,7 +3193,7 @@ dependencies = [
 
 [[package]]
 name = "openiaw-setup"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "rfd",
 ]

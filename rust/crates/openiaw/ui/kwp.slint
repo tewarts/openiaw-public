@@ -40,6 +40,8 @@ export component KwpScreen inherits ScrollView {
     in property <[string]> ports;
     in-out property <int> port-index;
     in-out property <bool> slow-init;
+    in-out property <bool> raw-capture;
+    callback raw-capture-changed(bool);
     in property <int> stage;
     in property <bool> simulated;
     in property <string> status;
@@ -111,6 +113,14 @@ export component KwpScreen inherits ScrollView {
                 text: "5-baud wake-up (slow init) instead of fast init";
                 checked <=> root.slow-init;
                 enabled: root.stage == 0;
+            }
+            CheckBox {
+                text: "Raw capture";
+                checked <=> root.raw-capture;
+                enabled: root.stage == 0;
+                toggled => {
+                    root.raw-capture-changed(self.checked);
+                }
             }
             if root.stage == 0: Btn {
                 text: "Connect";

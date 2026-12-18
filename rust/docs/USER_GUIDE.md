@@ -124,6 +124,14 @@ Python version wrote, so old recordings replay). Tests and gaps are written as e
 the recordings; a replay drives every screen as if live, with pause, 0.25x-16x, and a timeline to click or drag,
 marked at each event. Space pauses, Left and Right step (Shift for 10 s). Nothing is sent during a replay.
 
+## Raw capture
+
+Tick **Raw capture** on the Connect screen (or on the KWP2000 screen) and every byte sent and received on a real
+lead is written, with its time, to a text file in `Documents\OpenIAW recordings` (`<date> <time> capture <IAW or
+KWP2000> <port>.txt`). One file is made each time you connect. It is for ECUs OpenIAW cannot read yet, such as the
+F40's, and for reporting trouble on the wire; [TESTING.md](TESTING.md) says how to send one. The tick is kept until
+you untick it. A simulator is never captured.
+
 ## Simulators (no car needed)
 
 Every screen can be tried without a car. Pick one in **Lead or simulator**:

@@ -66,8 +66,8 @@ body:
   - type: textarea
     id: recording
     attributes:
-      label: Recording
-      description: Drag the CSV from Documents\OpenIAW recordings here (zip it if GitHub refuses it). VIN removed, please.
+      label: Recording and raw capture
+      description: Drag the recording CSV (VIN removed, please) and any raw capture .txt from Documents\OpenIAW recordings here. Zip them if GitHub refuses a file.
   - type: checkboxes
     id: safety
     attributes:

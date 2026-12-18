@@ -203,6 +203,9 @@ export global App {
 
     // ---- the lead check (sends only 0x00)
     in property <bool> lead-checking;
+    // the raw capture switch (kept in ui_settings.json): every byte on a real lead goes to a text file
+    in-out property <bool> raw-capture;
+    callback raw-capture-changed(bool);
     in property <string> lead-check-text;
     callback check-lead();
 
@@ -524,6 +527,13 @@ component ConnectScreen inherits ScrollView {
                 wrap: word-wrap;
                 horizontal-stretch: 1;
                 color: Palette.ink;
+            }
+        }
+        if !App.connected && App.connect-stage == 0: CheckBox {
+            text: "Raw capture: save every byte on the wire to the recordings folder (for testers; a simulator is never captured)";
+            checked <=> App.raw-capture;
+            toggled => {
+                App.raw-capture-changed(self.checked);
             }
         }
         if App.error-text != "": Notice {
@@ -1483,6 +1493,10 @@ export component MainWindow inherits Window {
             ports: App.kwp-ports;
             port-index <=> App.kwp-port-index;
             slow-init <=> App.kwp-slow-init;
+            raw-capture <=> App.raw-capture;
+            raw-capture-changed(on) => {
+                App.raw-capture-changed(on);
+            }
             stage: App.kwp-stage;
             simulated: App.kwp-simulated;
             status: App.kwp-status;

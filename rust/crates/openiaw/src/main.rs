@@ -1,6 +1,7 @@
 // OpenIAW: the Weber-Marelli IAW diagnostic program for the Lancia Delta Integrale (Rust version).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod capture;
 mod cluster;
 mod display;
 mod eprom_view;
@@ -808,6 +809,9 @@ fn main() -> Result<(), slint::PlatformError> {
             fill_recordings();
         });
     }
+    // ---- raw capture
+    app.set_raw_capture(capture::enabled());
+    app.on_raw_capture_changed(capture::set_enabled);
     // ---- actions that change the car
     app.set_tests_opted_in(prefs::tests_opted_in());
     {

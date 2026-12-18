@@ -81,6 +81,13 @@ P8 test framing (`end_by`, `stopped_status`), and the early IAW's note that faul
 
 ## Application
 
+### v0.1.3 (2026-12-17)
+
+- **Raw capture:** a tick box on the Connect and KWP2000 screens writes every byte sent and received on a real
+  lead, with its time, to a text file in the recordings folder. For ECUs OpenIAW cannot read yet (the F40's) and
+  for test reports. Simulators are never captured.
+- README: a quick look at the screens, with screenshots taken on the simulators.
+
 ### v0.1.2 (2026-12-17)
 
 - **Actuator tests are experimental and off at first.** Both test screens explain why and offer "I understand:

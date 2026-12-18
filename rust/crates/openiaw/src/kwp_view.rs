@@ -228,7 +228,7 @@ fn run(
     let clock: Arc<dyn Clock> = SystemClock::new();
     let port: Box<dyn Port> = match &port_name {
         None => Box::new(KwpSimPort::new(clock.clone(), false).with_engine(sim_engine)),
-        Some(name) => open_port(name).map_err(|e| format!("{name} could not be opened: {e}"))?,
+        Some(name) => crate::capture::wrap(open_port(name).map_err(|e| format!("{name} could not be opened: {e}"))?, name, "KWP2000").0,
     };
     let mut link = KwpLink::connect(port, clock, init).map_err(|e| format!("no session with the ECU: {e}"))?;
     let (raw_id, id_text) = kwp::read_identity(&mut link).unwrap_or_default();
