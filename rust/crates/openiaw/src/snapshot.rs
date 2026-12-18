@@ -629,3 +629,382 @@ pub fn schedule_rom(w: &MainWindow, dir: PathBuf, image: PathBuf) {
     });
     std::mem::forget(timer);
 }
+
+/// One step of the hostile click-through: a name, the half-seconds to wait after it, and what it does.
+type AuditStep = (&'static str, u32, Box<dyn Fn(&App)>);
+
+fn audit_state(app: &App) -> String {
+    format!(
+        "screen {} | connected {} stage {} | status '{}' | connect '{}' | error '{}' | tests opted {} allowed {} running {} | test '{}' | interlock '{}' | confirm {} | rec {} '{}' | replay {} | second {} '{}' | kwp {} '{}' test {} | help {} | polling-open {}",
+        app.get_screen(),
+        app.get_connected(),
+        app.get_connect_stage(),
+        app.get_status_text(),
+        app.get_connect_message(),
+        app.get_error_text(),
+        app.get_tests_opted_in(),
+        app.get_tests_allowed(),
+        app.get_test_running(),
+        app.get_test_status(),
+        app.get_interlock_summary(),
+        app.get_confirm_open(),
+        app.get_recording(),
+        app.get_record_text(),
+        app.get_replaying(),
+        app.get_second_stage(),
+        app.get_second_text(),
+        app.get_kwp_stage(),
+        app.get_kwp_status(),
+        app.get_kwp_test_running(),
+        app.get_help_open(),
+        app.get_polling_open(),
+    )
+    .replace('\n', " / ")
+}
+
+/// `openiaw --snapshot <folder> <sim> audit`: a hostile click-through. It presses buttons in the wrong order, twice,
+/// with out-of-range values and in the middle of other actions, on every screen, and saves a screenshot and the
+/// app's state after each step to <folder> (audit.log). Settings and recordings must be pointed at a scratch folder
+/// (MARELLI_CONFIG_DIR, OPENIAW_RECORDINGS) by whoever runs it.
+pub fn schedule_audit(w: &MainWindow, dir: PathBuf, sim: i32) {
+    use std::io::Write;
+    let log_path = dir.join("audit.log");
+    let log = Rc::new(std::cell::RefCell::new(std::fs::File::create(&log_path).expect("audit.log")));
+    {
+        let p = log_path.clone();
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(&p) {
+                let _ = writeln!(f, "PANIC: {info}");
+            }
+            previous(info);
+        }));
+    }
+    let s = |name: &'static str, wait: u32, f: Box<dyn Fn(&App)>| -> AuditStep { (name, wait, f) };
+    let mut steps: Vec<AuditStep> = Vec::new();
+    // ---- A: nothing connected
+    for n in 0..10 {
+        steps.push(s(["a-screen0", "a-screen1", "a-screen2", "a-screen3", "a-screen4", "a-screen5", "a-screen6", "a-screen7", "a-screen8", "a-screen9"][n], 1, Box::new(move |a| a.set_screen(n as i32))));
+    }
+    steps.push(s("a-test-without-connection", 1, Box::new(|a| {
+        a.set_screen(5);
+        a.invoke_test_requested("fuel_pump".into());
+    })));
+    steps.push(s("a-test-confirmed-without-request", 2, Box::new(|a| a.invoke_test_confirmed("fuel_pump".into(), false))));
+    steps.push(s("a-abort-nothing", 1, Box::new(|a| a.invoke_test_abort())));
+    steps.push(s("a-replay-missing-file", 2, Box::new(|a| {
+        a.set_screen(0);
+        a.invoke_replay("C:/no/such/recording.csv".into());
+    })));
+    steps.push(s("a-replay-controls-idle", 1, Box::new(|a| {
+        a.invoke_replay_seek(1e9);
+        a.invoke_replay_seek(-5.0);
+        a.invoke_replay_speed(-1);
+        a.invoke_replay_speed(99);
+        a.invoke_replay_play_pause();
+    })));
+    steps.push(s("a-record-idle", 1, Box::new(|a| a.invoke_record())));
+    steps.push(s("a-second-idle", 1, Box::new(|a| {
+        a.invoke_second_disconnect();
+        a.invoke_second_read_early();
+        a.invoke_f40_mode_changed();
+    })));
+    steps.push(s("a-kwp-idle", 1, Box::new(|a| {
+        a.set_screen(9);
+        a.invoke_kwp_disconnect();
+        a.invoke_kwp_test_run(-1);
+        a.invoke_kwp_test_run(5);
+        a.invoke_kwp_test_stop();
+        a.invoke_kwp_clear_confirmed();
+    })));
+    steps.push(s("a-workshop-out-of-range", 1, Box::new(|a| {
+        a.set_screen(8);
+        a.invoke_ws_go(-1);
+        a.invoke_ws_go(999);
+        a.invoke_ws_back();
+        for _ in 0..20 {
+            a.invoke_ws_next();
+        }
+        a.invoke_ws_toggle_check(999);
+        a.invoke_ws_mark(7);
+        a.invoke_ws_note_edited("x".repeat(5000).into());
+    })));
+    steps.push(s("a-workshop-sections", 1, Box::new(|a| {
+        a.invoke_ws_pick_section(-1);
+        a.invoke_ws_pick_section(9);
+        a.invoke_ws_pick_section(2);
+        a.invoke_ws_pick_pin_table(99);
+        a.invoke_ws_pick_pin(9999);
+        a.invoke_ws_pin_query_edited("%$#\u{1F600}'\"; drop".into());
+    })));
+    steps.push(s("a-eprom-no-image", 1, Box::new(|a| {
+        a.set_screen(6);
+        a.invoke_eprom_pick_map(-1);
+        a.invoke_eprom_pick_map(99);
+    })));
+    steps.push(s("a-bad-indexes", 1, Box::new(|a| {
+        a.set_screen(0);
+        a.invoke_sim_preset(-1);
+        a.invoke_sim_preset(99);
+        a.invoke_family_changed(-1);
+        a.invoke_family_changed(999);
+        a.invoke_retry();
+        a.invoke_skip_iso();
+    })));
+    steps.push(s("a-car-profile-junk", 1, Box::new(|a| {
+        a.set_screen(1);
+        a.invoke_car_edited(-1, "x".into());
+        a.invoke_car_edited(999, "x".into());
+        a.invoke_car_edited(0, "\u{0}\n\r,\"".repeat(500).into());
+    })));
+    steps.push(s("a-help-unknown", 1, Box::new(|a| {
+        a.invoke_help_read("no_such_value".into());
+        a.invoke_help_test("no_such_test".into());
+    })));
+    steps.push(s("a-help-closed", 1, Box::new(|a| {
+        a.set_help_open(false);
+        a.invoke_help_closed();
+    })));
+    steps.push(s("a-scope-idle", 1, Box::new(|a| {
+        a.set_screen(2);
+        a.set_live_view(1);
+        a.invoke_live_view_changed();
+        a.invoke_scope_window_chosen(-1);
+        a.invoke_scope_window_chosen(99);
+        a.invoke_scope_step(-5.0);
+        a.invoke_scope_hover(-1.0);
+        a.invoke_scope_hover(2.0);
+        a.invoke_scope_trace_toggled("no_such_value".into(), true);
+        a.invoke_scope_freeze_toggled();
+    })));
+    steps.push(s("a-polling-idle", 1, Box::new(|a| {
+        a.invoke_polling_show();
+        a.invoke_polling_toggled(-1);
+        a.invoke_polling_toggled(999);
+        a.invoke_polling_none();
+        a.invoke_polling_afr_preset();
+    })));
+    steps.push(s("a-dash-idle", 1, Box::new(|a| {
+        a.set_polling_open(false);
+        a.set_screen(4);
+        a.invoke_dash_reset_peaks();
+        a.invoke_dash_night_changed();
+    })));
+    steps.push(s("a-port-out-of-range", 3, Box::new(|a| {
+        a.set_screen(0);
+        a.set_port_index(99);
+        a.invoke_connect();
+    })));
+    steps.push(s("a-port-negative", 3, Box::new(|a| {
+        a.invoke_disconnect();
+        a.set_port_index(-1);
+        a.invoke_connect();
+    })));
+    steps.push(s("a-second-without-first", 3, Box::new(move |a| {
+        a.invoke_disconnect();
+        a.set_second_index(sim);
+        a.invoke_second_connect();
+    })));
+    // ---- B: connecting, and actions in the middle of other actions
+    steps.push(s("b-connect-twice", 2, Box::new(move |a| {
+        a.invoke_second_disconnect();
+        a.set_port_index(sim);
+        a.set_sim_rpm(0.0);
+        a.invoke_sim_changed();
+        a.invoke_connect();
+        a.invoke_connect();
+    })));
+    steps.push(s("b-cancel-while-listening", 2, Box::new(|a| a.invoke_disconnect())));
+    steps.push(s("b-connect-again", 10, Box::new(|a| a.invoke_connect())));
+    steps.push(s("b-family-changed-while-connected", 4, Box::new(|a| {
+        a.invoke_family_changed(1);
+        a.invoke_sim_preset(2);
+    })));
+    steps.push(s("b-polling-none-live", 4, Box::new(|a| {
+        a.set_screen(2);
+        a.set_live_view(0);
+        a.invoke_live_view_changed();
+        a.invoke_polling_show();
+        a.invoke_polling_none();
+        a.set_polling_open(false);
+    })));
+    steps.push(s("b-polling-none-dash", 2, Box::new(|a| a.set_screen(4))));
+    steps.push(s("b-polling-all", 3, Box::new(|a| {
+        a.invoke_polling_all();
+        a.set_screen(2);
+    })));
+    steps.push(s("b-tests-opted-out", 2, Box::new(|a| {
+        a.invoke_tests_opt_in(false);
+        // a self-check keeps the tests on whatever is saved: switch them off as the screen would show it
+        a.set_tests_opted_in(false);
+        a.set_screen(5);
+        a.invoke_test_requested("fuel_pump".into());
+    })));
+    steps.push(s("b-tests-opted-out-confirm-bypass", 3, Box::new(|a| {
+        a.set_confirm_open(false);
+        a.invoke_test_confirmed("fuel_pump".into(), false);
+    })));
+    steps.push(s("b-engine-running-request", 4, Box::new(|a| {
+        a.invoke_tests_opt_in(true);
+        a.set_tests_opted_in(true);
+        a.set_screen(0);
+        a.set_sim_rpm(3000.0);
+        a.invoke_sim_changed();
+    })));
+    steps.push(s("b-engine-running-tests-screen", 1, Box::new(|a| {
+        a.set_screen(5);
+        a.invoke_test_requested("fuel_pump".into());
+    })));
+    steps.push(s("b-engine-running-confirm-bypass", 3, Box::new(|a| {
+        a.set_confirm_open(false);
+        a.invoke_test_confirmed("fuel_pump".into(), false);
+    })));
+    steps.push(s("b-unknown-test", 2, Box::new(|a| {
+        a.set_sim_rpm(0.0);
+        a.invoke_sim_changed();
+        a.invoke_test_requested("no_such_test".into());
+        a.invoke_test_confirmed("no_such_test".into(), false);
+    })));
+    steps.push(s("b-test-request", 3, Box::new(|a| a.invoke_test_requested("fuel_pump".into()))));
+    steps.push(s("b-test-confirm-twice", 2, Box::new(|a| {
+        a.set_confirm_open(false);
+        a.invoke_test_confirmed("fuel_pump".into(), false);
+        a.invoke_test_confirmed("fuel_pump".into(), false);
+    })));
+    steps.push(s("b-second-test-while-running", 2, Box::new(|a| {
+        a.invoke_test_requested("injectors".into());
+        a.set_confirm_open(false);
+        a.invoke_test_confirmed("injectors".into(), false);
+    })));
+    steps.push(s("b-engine-starts-mid-test", 3, Box::new(|a| {
+        a.set_sim_rpm(2500.0);
+        a.invoke_sim_changed();
+    })));
+    steps.push(s("b-disconnect-mid-test", 4, Box::new(|a| {
+        a.set_sim_rpm(0.0);
+        a.invoke_sim_changed();
+        a.invoke_test_requested("fuel_pump".into());
+        a.set_confirm_open(false);
+        a.invoke_test_confirmed("fuel_pump".into(), false);
+        a.invoke_disconnect();
+    })));
+    steps.push(s("b-screens-after-disconnect-5", 1, Box::new(|a| a.set_screen(5))));
+    steps.push(s("b-screens-after-disconnect-2", 1, Box::new(|a| a.set_screen(2))));
+    steps.push(s("b-screens-after-disconnect-3", 1, Box::new(|a| a.set_screen(3))));
+    steps.push(s("b-reconnect-and-record", 12, Box::new(|a| {
+        a.set_screen(0);
+        a.invoke_connect();
+    })));
+    steps.push(s("b-record", 6, Box::new(|a| {
+        a.invoke_record();
+        a.set_sim_rpm(3000.0);
+        a.invoke_sim_changed();
+    })));
+    steps.push(s("b-disconnect-while-recording", 3, Box::new(|a| {
+        a.invoke_disconnect();
+        a.set_screen(0);
+    })));
+    steps.push(s("b-replay-it", 4, Box::new(|a| {
+        let first = a.get_recordings().row_data(0);
+        if let Some(r) = first {
+            a.invoke_replay(r.path.clone());
+        }
+    })));
+    steps.push(s("b-connect-during-replay", 3, Box::new(|a| a.invoke_connect())));
+    steps.push(s("b-record-and-test-during-replay", 3, Box::new(|a| {
+        a.invoke_record();
+        a.set_screen(5);
+        a.invoke_test_requested("fuel_pump".into());
+        a.set_confirm_open(false);
+        a.invoke_test_confirmed("fuel_pump".into(), false);
+    })));
+    steps.push(s("b-replay-seek-junk", 2, Box::new(|a| {
+        a.set_screen(2);
+        a.invoke_replay_seek(-5.0);
+        a.invoke_replay_seek(1e9);
+        a.invoke_replay_speed(99);
+        a.invoke_replay_speed(-3);
+    })));
+    steps.push(s("b-replay-stop", 3, Box::new(|a| {
+        a.invoke_disconnect();
+        a.set_screen(0);
+    })));
+    // ---- C: a second ECU and KWP2000 at the same time as the first lead
+    steps.push(s("c-connect-for-second", 10, Box::new(|a| {
+        a.set_sim_rpm(2000.0);
+        a.invoke_sim_changed();
+        a.invoke_connect();
+    })));
+    steps.push(s("c-second-same-port", 6, Box::new(move |a| {
+        a.set_second_index(sim);
+        a.invoke_second_connect();
+        a.invoke_second_connect();
+    })));
+    steps.push(s("c-both-screen", 1, Box::new(|a| a.set_screen(7))));
+    steps.push(s("c-first-disconnects-second-stays", 3, Box::new(|a| a.invoke_disconnect())));
+    steps.push(s("c-second-disconnect", 2, Box::new(|a| a.invoke_second_disconnect())));
+    steps.push(s("c-kwp-connect-twice", 8, Box::new(|a| {
+        a.set_screen(9);
+        a.set_kwp_port_index(0);
+        a.invoke_kwp_connect();
+        a.invoke_kwp_connect();
+    })));
+    steps.push(s("c-iaw-connect-while-kwp", 6, Box::new(|a| {
+        a.invoke_connect();
+    })));
+    steps.push(s("c-kwp-screen-again", 1, Box::new(|a| a.set_screen(9))));
+    steps.push(s("c-kwp-test-bad-index", 2, Box::new(|a| {
+        a.invoke_kwp_test_run(-1);
+        a.invoke_kwp_test_run(999);
+    })));
+    steps.push(s("c-kwp-test-then-disconnect", 3, Box::new(|a| {
+        a.invoke_kwp_test_run(0);
+        a.invoke_kwp_disconnect();
+    })));
+    steps.push(s("c-all-off", 3, Box::new(|a| {
+        a.invoke_disconnect();
+        a.invoke_kwp_disconnect();
+        a.set_screen(0);
+    })));
+    // ---- D: small and large windows
+    for (name, scr) in [("d-small-connect", 0), ("d-small-live", 2), ("d-small-tests", 5), ("d-small-workshop", 8), ("d-small-kwp", 9), ("d-small-both", 7)] {
+        steps.push(s(name, 2, Box::new(move |a| a.set_screen(scr))));
+    }
+    let total = steps.len();
+    let weak = w.as_weak();
+    let at = Rc::new(std::cell::Cell::new(0usize));
+    let wait = Rc::new(std::cell::Cell::new(2u32));
+    let timer = Rc::new(Timer::default());
+    let t2 = timer.clone();
+    let steps = Rc::new(steps);
+    timer.start(TimerMode::Repeated, Duration::from_millis(500), move || {
+        let Some(w) = weak.upgrade() else { return };
+        let app = w.global::<App>();
+        if wait.get() > 0 {
+            wait.set(wait.get() - 1);
+            return;
+        }
+        let i = at.get();
+        // the previous step's result
+        if i > 0 {
+            let name = steps[i - 1].0;
+            save(&w, &dir, &format!("{:02}-{name}.png", i - 1));
+            let _ = writeln!(log.borrow_mut(), "{:02} {name}: {}", i - 1, audit_state(&app));
+        }
+        if i == total {
+            let _ = writeln!(log.borrow_mut(), "audit: done, {total} steps");
+            t2.stop();
+            let _ = slint::quit_event_loop();
+            return;
+        }
+        let (name, n, f) = &steps[i];
+        if name.starts_with("d-") && !name.starts_with("d-small-connect") {
+        } else if *name == "d-small-connect" {
+            w.window().set_size(slint::LogicalSize::new(900.0, 620.0));
+        }
+        f(&app);
+        wait.set(*n);
+        at.set(i + 1);
+    });
+    std::mem::forget(timer);
+}

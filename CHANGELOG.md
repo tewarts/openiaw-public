@@ -81,6 +81,13 @@ P8 test framing (`end_by`, `stopped_status`), and the early IAW's note that faul
 
 ## Application
 
+### Not released yet
+
+- A hostile click-through of every screen ([rust/docs/UI_AUDIT.md](rust/docs/UI_AUDIT.md)) found no crash and 12
+  faults, all fixed. The most important: a test confirmed twice, or while another test ran, could start by itself
+  when the first ended. Run buttons are now offered only while every check passes.
+- `--snapshot <folder> <sim> audit` runs the click-through again.
+
 ### v0.1.3 (2026-12-17)
 
 - **Raw capture:** a tick box on the Connect and KWP2000 screens writes every byte sent and received on a real

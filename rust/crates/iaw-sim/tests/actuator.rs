@@ -175,3 +175,13 @@ fn progress_reports_the_test_time() {
     assert!((last.1 - 4.96).abs() < 1e-9);
     assert!(last.0 > 4.0 && last.0 <= 4.96, "{last:?}");
 }
+
+#[test]
+fn abort_before_anything_is_sent_raises_no_ignition_warning() {
+    let (mut s, model) = session(V16, false);
+    let r = TestRunner::default().run(&mut s, "fuel_pump", &|| true, &mut |_, _| {});
+    assert_eq!(r.outcome, Outcome::Aborted);
+    assert!(!r.sent, "{}", r.detail);
+    assert!(!r.may_still_run(), "nothing was sent, so nothing can still be running");
+    assert!(model.lock().unwrap().test_bytes.is_empty());
+}

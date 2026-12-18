@@ -837,8 +837,9 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     {
         let state = state.clone();
+        let weak = window.as_weak();
         app.on_test_confirmed(move |id, cylinders_cleared| {
-            if !prefs::tests_opted_in() {
+            if !prefs::tests_opted_in() || weak.upgrade().is_none_or(|w| w.global::<App>().get_test_running()) {
                 return;
             }
             if let Some(c) = &state.borrow().connection {
@@ -877,6 +878,7 @@ fn main() -> Result<(), slint::PlatformError> {
             Some(h) if h == "polling" => snapshot::schedule_polling(&window, dir, sim),
             Some(k) if k == "kwp" => snapshot::schedule_kwp(&window, dir, sim),
             Some(b) if b == "both" => snapshot::schedule_both(&window, dir, sim),
+            Some(b) if b == "audit" => snapshot::schedule_audit(&window, dir, sim),
             Some(r) if r == "rom" => snapshot::schedule_rom(&window, dir, std::path::PathBuf::from(args.next().unwrap_or_default())),
             Some(e) if e == "eprom" => {
                 let image = std::path::PathBuf::from(args.next().unwrap_or_default());

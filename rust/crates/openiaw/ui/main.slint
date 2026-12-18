@@ -1613,8 +1613,8 @@ export component MainWindow inherits Window {
         }
         if App.screen == 7: BothScreen {
             vertical-stretch: 1;
-            first-name: App.header-title;
-            second-name: App.second-name;
+            first-name: App.connected ? App.header-title : "not connected";
+            second-name: App.second-stage == 0 ? "not connected" : App.second-name;
             first-head: App.bank-first-head;
             second-head: App.bank-second-head;
             f40: App.f40-mode != 0;

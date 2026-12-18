@@ -68,10 +68,14 @@ pub fn run_test(app: &App, index: i32) {
     if !crate::prefs::tests_opted_in() {
         return;
     }
+    // one test at a time, and only one the screen offers
+    if app.get_kwp_test_running() >= 0 || index < 0 || index as usize >= slint::Model::row_count(&app.get_kwp_tests()) {
+        return;
+    }
     RUNNING.with(|r| {
         if let Some(r) = r.borrow().as_ref() {
             r.stop_test.store(false, Ordering::Relaxed);
-            let _ = r.commands.send(Cmd::Test(index.max(0) as usize, app.get_kwp_cylinders_ticked()));
+            let _ = r.commands.send(Cmd::Test(index as usize, app.get_kwp_cylinders_ticked()));
             app.set_kwp_cylinders_ticked(false);
             app.set_kwp_test_running(index);
             app.set_kwp_test_progress(0.0);

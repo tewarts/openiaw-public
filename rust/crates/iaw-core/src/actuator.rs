@@ -137,6 +137,8 @@ pub struct TestResult {
     pub duration_s: f64,
     /// from the test byte's echo to the end of the test (what the ECU times)
     pub run_s: Option<f64>,
+    /// the unlock or the test byte went out: before that, nothing can be running
+    pub sent: bool,
     /// the runner sent 0xFF
     pub stop_sent: bool,
     /// the ECU confirmed with 0xFF (its own end of test, or the reply to ours)
@@ -163,6 +165,7 @@ impl TestResult {
             byte: None,
             duration_s: 0.0,
             run_s: None,
+            sent: false,
             stop_sent: false,
             stopped: false,
             ended_by: None,
@@ -180,9 +183,9 @@ impl TestResult {
         self.outcome == Outcome::Completed
     }
 
-    /// The test may still be running: the ECU never confirmed the stop.
+    /// The test may still be running: something was sent and the ECU never confirmed the stop.
     pub fn may_still_run(&self) -> bool {
-        !matches!(self.outcome, Outcome::Completed | Outcome::Refused) && !self.stopped
+        self.sent && !matches!(self.outcome, Outcome::Completed | Outcome::Refused) && !self.stopped
     }
 }
 
@@ -429,6 +432,7 @@ impl TestRunner {
             }
         }
         drop(permit);
+        result.sent = sent;
         result.duration_s = clock.now() - t0;
         if result.run_s.is_none()
             && let Some(t) = t_run

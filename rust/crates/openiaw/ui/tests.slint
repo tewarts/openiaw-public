@@ -286,7 +286,8 @@ export component TestsScreen inherits ScrollView {
                 }
                 for card[i] in root.cards: Card {
                     card: card;
-                    enabled: root.allowed && root.opted-in && !root.running;
+                    // Run is offered only while every check beside the tests passes (they are checked again at the start)
+                    enabled: root.allowed && root.opted-in && root.ready && !root.running;
                     run(id) => {
                         root.run(id);
                     }

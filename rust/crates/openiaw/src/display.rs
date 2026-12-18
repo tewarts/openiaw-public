@@ -329,17 +329,40 @@ fn facts_model(facts: Vec<(String, String, bool)>) -> ModelRc<Fact> {
     ))
 }
 
+/// The detail of a test result as a sentence: its first letter in capitals.
+fn sentence(text: &str) -> String {
+    let mut c = text.chars();
+    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
+
 pub fn apply(w: &MainWindow, id: u64, event: Event) {
     let app = w.global::<App>();
     if CURRENT.with(|c| c.get()) != id {
-        // a test stopped by a disconnect whose stop was not confirmed: the warning still matters
-        if let Event::TestDone { label, result, .. } = &event
-            && result.may_still_run()
-        {
-            app.set_test_status_warn(true);
-            app.set_test_status(format!("{label}: {}. {}", result.outcome.words(), result.detail).into());
-            app.set_test_alert(true);
-            app.set_screen(5);
+        // the end of a connection that was closed: a test it stopped, and a recording it saved, still get their
+        // last word, unless a new connection is already up
+        match &event {
+            Event::TestDone { label, result, .. } if result.may_still_run() => {
+                app.set_test_status_warn(true);
+                app.set_test_status(format!("{label}: {}. {}", result.outcome.words(), sentence(&result.detail)).into());
+                app.set_test_alert(true);
+                app.set_screen(5);
+            }
+            Event::TestDone { label, result, .. } if !app.get_connected() => {
+                app.set_test_status_warn(!result.stopped && result.sent);
+                app.set_test_status(format!("Last result: {label}, {}. {}", result.outcome.words(), sentence(&result.detail)).into());
+            }
+            Event::LogStatus { recording: false, path, rows, .. } if !app.get_connected() => {
+                let file = std::path::Path::new(path).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
+                app.set_recording(false);
+                app.set_record_text(format!("Saved {file}, {rows} row{}", if *rows == 1 { "" } else { "s" }).into());
+                // the recordings list shows the file at its full size
+                ON_LOG_STOPPED.with(|s| {
+                    if let Some(f) = &*s.borrow() {
+                        f();
+                    }
+                });
+            }
+            _ => {}
         }
         return;
     }
@@ -387,7 +410,7 @@ pub fn apply(w: &MainWindow, id: u64, event: Event) {
             } else if result.ok() {
                 app.set_test_progress(1.0);
             }
-            let mut line = format!("Last result: {label}, {}. {}", result.outcome.words(), result.detail);
+            let mut line = format!("Last result: {label}, {}. {}", result.outcome.words(), sentence(&result.detail));
             if !matches!(result.outcome, Outcome::Refused | Outcome::Completed) && result.stopped {
                 line.push_str(". 0xFF confirmed by the ECU");
             }
@@ -398,7 +421,7 @@ pub fn apply(w: &MainWindow, id: u64, event: Event) {
                 line.push_str(". Clear the cylinders before any ignition test");
             }
             line.push('.');
-            let fine = result.ok() || (result.outcome == Outcome::Aborted && result.stopped);
+            let fine = result.ok() || (result.outcome == Outcome::Aborted && (result.stopped || !result.sent));
             app.set_test_status_warn(!fine);
             app.set_test_status(line.into());
             if result.may_still_run() {
@@ -409,7 +432,8 @@ pub fn apply(w: &MainWindow, id: u64, event: Event) {
         Event::LogStatus { recording, path, rows, error } => {
             let file = std::path::Path::new(&path).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or(path);
             app.set_recording(recording);
-            app.set_record_text(format!("Recording {file}, {rows} rows").into());
+            let rows = if rows == 1 { "1 row".to_string() } else { format!("{rows} rows") };
+            app.set_record_text(if recording { format!("Recording {file}, {rows}") } else { format!("Saved {file}, {rows}") }.into());
             if let Some(e) = error {
                 app.set_error_text(e.into());
             }
@@ -755,7 +779,9 @@ fn show_tests(v: &View, app: &App) {
     app.set_test_cards(ModelRc::new(VecModel::from(cards)));
     app.set_tests_allowed(v.tests_allowed);
     app.set_tests_info(
-        if !v.tests_supported {
+        if app.get_replaying() {
+            "A replay: nothing is sent to any ECU, so the tests stay off."
+        } else if !v.tests_supported {
             "This family's test sequence is not built yet: readings only."
         } else if !v.tests_allowed {
             "Tests are off: the ECU is not positively identified. Turn the key off and on again so it sends its identity, then connect."
@@ -774,7 +800,9 @@ fn show_interlock(v: &mut View, app: &App, snap: &Snapshot, fam: &Family) {
     if !crate::prefs::tests_opted_in() {
         checks.push(("Experimental tests switched off (see above)".into(), 2));
     }
-    if v.tests_allowed && snap.state == Some(iaw_core::session::State::Identified) {
+    if app.get_replaying() {
+        checks.push(("A replay: nothing is sent to any ECU".into(), 2));
+    } else if v.tests_allowed && snap.state == Some(iaw_core::session::State::Identified) {
         checks.push(("Identified from its own ID frame".into(), 0));
     } else {
         checks.push((format!("Not positively identified ({})", snap.state.map(|s| s.words()).unwrap_or("not connected")), 2));

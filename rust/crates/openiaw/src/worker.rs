@@ -196,11 +196,17 @@ fn session_loop(
     post_polling(&s, &choice, None);
     let mut last_polling_post = Instant::now();
     let mut last_post = Instant::now() - POST_EVERY;
+    let mut pending: std::collections::VecDeque<Command> = std::collections::VecDeque::new();
     while !cancel.load(Ordering::Relaxed) {
-        while let Ok(command) = commands.try_recv() {
+        pending.extend(commands.try_iter());
+        while let Some(command) = pending.pop_front() {
             match command {
                 Command::RunTest { id, cylinders_cleared } => {
                     run_test(&mut s, &mut runner, &id, cylinders_cleared, cancel, abort, &mut recorder, post);
+                    // a test confirmed twice, or while this one ran, is not started afterwards: a test runs only
+                    // on a confirmation given while no other test was queued or running
+                    pending.extend(commands.try_iter());
+                    pending.retain(|c| !matches!(c, Command::RunTest { .. }));
                 }
                 Command::StartLog(path, extra) => {
                     stop_log(&s, &mut recorder, post, None);

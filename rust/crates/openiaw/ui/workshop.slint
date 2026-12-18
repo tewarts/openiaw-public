@@ -627,6 +627,10 @@ export component WorkshopScreen inherits ScrollView {
                     text: "The ECU reports";
                 }
             }
+            if root.pins.length == 0: Text {
+                text: root.pin-query != "" ? "No pin matches \"" + root.pin-query + "\"." : "No pins in this table.";
+                color: Palette.grey;
+            }
             for p[i] in root.pins: VerticalLayout {
                 Rectangle {
                     HorizontalLayout {
