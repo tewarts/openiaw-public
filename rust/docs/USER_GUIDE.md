@@ -78,6 +78,11 @@ A frame that fails the parity and checksum rule is shown as rejected and never u
 
 ## Actuator tests (early IAW and P8)
 
+**The tests are experimental and switched off at first.** OpenIAW has not yet been tested on a real car. To use
+them, press **I understand: switch tests on** on the Actions screen (or on the KWP2000 screen). The choice is kept
+between runs, and **Switch tests off** turns them off again. Run them only on a bench ECU, or with the engine
+stopped, nothing near the engine bay and a way to stop the test.
+
 The red **Actions that change the car** button in the header opens the tests. A test starts only when:
 
 - the ECU was identified from its own frame (never on Skip ISO or Family only);

@@ -297,6 +297,9 @@ export global App {
     in property <[Check]> test-checks;
     in property <string> tests-info: "The tests appear once the ECU has identified itself.";
     in property <bool> tests-allowed;
+    // the experimental-tests opt-in (kept in ui_settings.json); both test screens use it
+    in property <bool> tests-opted-in;
+    callback tests-opt-in(bool);
     in property <string> interlock-summary;
     in property <bool> interlock-ready;
     in property <bool> test-running;
@@ -1496,6 +1499,10 @@ export component MainWindow inherits Window {
             test-confirm <=> App.kwp-test-confirm;
             cylinders-uncleared: App.kwp-cylinders-uncleared;
             cylinders-ticked <=> App.kwp-cylinders-ticked;
+            opted-in: App.tests-opted-in;
+            opt-in(on) => {
+                App.tests-opt-in(on);
+            }
             sim-engine <=> App.kwp-sim-engine;
             test-run(i) => {
                 App.kwp-test-run(i);
@@ -1632,6 +1639,10 @@ export component MainWindow inherits Window {
             status-warn: App.test-status-warn;
             progress: App.test-progress;
             alert: App.test-alert;
+            opted-in: App.tests-opted-in;
+            opt-in(on) => {
+                App.tests-opt-in(on);
+            }
             run(id) => {
                 App.test-requested(id);
             }

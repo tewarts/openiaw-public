@@ -57,3 +57,18 @@ pub fn put(key: &str, value: Value) {
     s.insert(key.into(), value);
     let _ = write_atomic(&p, &serde_json::to_string_pretty(&Value::Object(s)).unwrap_or_default());
 }
+
+const TESTS_KEY: &str = "experimental_tests_enabled";
+
+/// Whether the user has switched on the experimental actuator tests (off until they do). The screen self-checks
+/// run them on a simulator, so they count as switched on (OPENIAW_SNAPSHOT_TESTS_OFF shows the switched-off screen).
+pub fn tests_opted_in() -> bool {
+    if crate::snapshot::running() {
+        return std::env::var_os("OPENIAW_SNAPSHOT_TESTS_OFF").is_none();
+    }
+    get(TESTS_KEY).and_then(|v| v.as_bool()).unwrap_or(false)
+}
+
+pub fn set_tests_opted_in(on: bool) {
+    put(TESTS_KEY, serde_json::Value::Bool(on));
+}

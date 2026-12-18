@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How to test OpenIAW and report what you find
+    url: https://github.com/tewarts/openiaw-public/blob/main/rust/docs/TESTING.md
+    about: Read this first. It says what is most useful to try, and how to make a recording.

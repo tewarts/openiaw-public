@@ -105,6 +105,11 @@ cargo build --release -p openiaw -p iaw-bench
 cargo build --release -p openiaw-setup        # carries the two programs and docs/USER_GUIDE.md
 ```
 
+For a public release, build from the public copy (`scripts/export_public.sh`) with symbols stripped and this PC's
+folders remapped, so no local path ends up in the programs: set `CARGO_ENCODED_RUSTFLAGS` to `-Cstrip=symbols` and
+one `--remap-path-prefix=<folder>=/...` each for the cargo and rustup folders, the checkout and the target folder
+(separated by the 0x1F character), then check with `grep -a -c <user name>` on each .exe that none is left.
+
 `target/release/openiaw-setup.exe` is the installer (per user, no administrator rights: Start menu, Settings >
 Apps, uninstall.exe). `openiaw-setup --quiet --dir <folder> --no-shortcuts` installs without asking or
 registering, for checks. The user guide is [docs/USER_GUIDE.md](docs/USER_GUIDE.md); the bench kit is

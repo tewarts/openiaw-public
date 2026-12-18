@@ -123,6 +123,43 @@ component Card inherits Rectangle {
     }
 }
 
+// The opt-in: actuator tests are experimental until they are confirmed on real cars, so they stay off until the
+// user switches them on here. The choice is kept between runs and can be switched off again.
+export component OptInPanel inherits VerticalLayout {
+    in property <bool> opted-in;
+    callback changed(bool);
+    spacing: Sizes.space-s;
+    if !root.opted-in: DangerNotice {
+        title: "Experimental: tests are switched off";
+        text: "OpenIAW has not yet been tested on a real car. The tests follow the ECU's own code and the factory tester, but have only been run against simulators. A test runs a real part of the engine: the fuel pump, injectors, ignition or a valve. Use them on a bench ECU, or with the engine stopped, nothing near the engine bay and a way to stop the test. You use them at your own risk.";
+    }
+    if !root.opted-in: HorizontalLayout {
+        alignment: start;
+        DangerBtn {
+            text: "I understand: switch tests on";
+            clicked => {
+                root.changed(true);
+            }
+        }
+    }
+    if root.opted-in: HorizontalLayout {
+        alignment: start;
+        spacing: Sizes.space-m;
+        Text {
+            text: "Experimental tests are switched on. Each test still asks you to confirm first.";
+            color: Palette.grey;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        Btn {
+            text: "Switch tests off";
+            clicked => {
+                root.changed(false);
+            }
+        }
+    }
+}
+
 export component TestsScreen inherits ScrollView {
     in property <[TestCard]> cards;
     in property <[Check]> checks;
@@ -135,6 +172,8 @@ export component TestsScreen inherits ScrollView {
     in property <bool> status-warn;
     in property <float> progress;
     in property <bool> alert;
+    in property <bool> opted-in;
+    callback opt-in(bool);
     callback run(string);
     callback help(string);
     callback abort();
@@ -147,6 +186,12 @@ export component TestsScreen inherits ScrollView {
         SectionHeading {
             title: "Actions that change the car";
             caption: "Actuator tests drive real parts of the car: the fuel pump, injectors, coil and valves. The engine must be stopped with the ignition on. Each test asks you to confirm first, and Abort stops it at once.";
+        }
+        OptInPanel {
+            opted-in: root.opted-in;
+            changed(on) => {
+                root.opt-in(on);
+            }
         }
         if root.alert: DangerNotice {
             title: "Switch the ignition off now";
@@ -241,7 +286,7 @@ export component TestsScreen inherits ScrollView {
                 }
                 for card[i] in root.cards: Card {
                     card: card;
-                    enabled: root.allowed && !root.running;
+                    enabled: root.allowed && root.opted-in && !root.running;
                     run(id) => {
                         root.run(id);
                     }

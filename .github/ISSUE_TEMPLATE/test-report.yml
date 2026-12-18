@@ -1,0 +1,76 @@
+name: Test report from a car or a bench ECU
+description: What OpenIAW did on a real ECU, good or bad. A recording makes it far more useful.
+title: "Test report: <car / ECU>"
+labels: ["test report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing. Please read [TESTING.md](https://github.com/tewarts/openiaw-public/blob/main/rust/docs/TESTING.md) first.
+        **Before you attach a recording, blank the `car.vin` line** near its top (the recording is plain CSV).
+  - type: input
+    id: version
+    attributes:
+      label: OpenIAW version
+      description: The version on the Connect screen or in Settings > Apps, e.g. 0.1.1
+    validations:
+      required: true
+  - type: input
+    id: car
+    attributes:
+      label: Car and engine
+      description: e.g. Delta Integrale 16v Evo 1, 1992; Ferrari F40; bench ECU only
+    validations:
+      required: true
+  - type: input
+    id: ecu
+    attributes:
+      label: ECU and chip
+      description: The label on the ECU (e.g. IAW 04W) and the EPROM's code if you know it (e.g. WH4W.08 90K-9B). Say if the chip is modified.
+    validations:
+      required: true
+  - type: input
+    id: frame
+    attributes:
+      label: ID frame
+      description: From the Identification screen, e.g. 55 B3 80 AD 08 3D. "None" if it did not identify.
+  - type: input
+    id: lead
+    attributes:
+      label: Lead
+      description: e.g. FTDI FT232R KKL lead, latency timer 1 ms; what "Check the lead" said
+    validations:
+      required: true
+  - type: dropdown
+    id: what
+    attributes:
+      label: What did you try?
+      multiple: true
+      options:
+        - Connect and identification
+        - Live values
+        - Fault memory
+        - Clear faults
+        - An actuator test
+        - KWP2000 screen
+        - Two ECUs (F40)
+        - EPROM viewer
+        - Bench gate (iaw-bench gate)
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened
+      description: What worked, what did not, and any value that looked wrong compared with a gauge, a multimeter or another tool (say which).
+    validations:
+      required: true
+  - type: textarea
+    id: recording
+    attributes:
+      label: Recording
+      description: Drag the CSV from Documents\OpenIAW recordings here (zip it if GitHub refuses it). VIN removed, please.
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety
+      options:
+        - label: Nothing was damaged and nobody was hurt. (If something went wrong, say so above in detail; it matters most.)

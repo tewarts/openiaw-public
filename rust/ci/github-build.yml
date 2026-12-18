@@ -1,0 +1,76 @@
+# Copy of .github/workflows/build.yml for the public repository. It lives here because pushing a workflow needs a
+# GitHub token with the "workflow" scope; add it on GitHub (Add file > Create new file, at .github/workflows/build.yml).
+# Builds and tests OpenIAW on Windows for every push and pull request. A tag starting with v also builds the
+# installer and the zip and puts them on a draft pre-release, to be checked and published by hand.
+# Runs only in a public copy: the development repository's design kit is a private submodule.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Test
+        run: cargo test --workspace
+      - name: Screen self-check on the 16v simulator
+        shell: bash
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          cargo build -p openiaw
+          mkdir -p ../snapshots
+          ./target/debug/openiaw.exe --snapshot ../snapshots 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: snapshots
+
+  release:
+    if: ${{ !github.event.repository.private && startsWith(github.ref, 'refs/tags/v') }}
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: rust
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the programs and the installer
+        run: |
+          cargo build --release -p openiaw -p iaw-bench
+          cargo build --release -p openiaw-setup
+      - name: Package
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          mkdir -p dist/OpenIAW-$v
+          cp target/release/openiaw.exe target/release/iaw-bench.exe docs/USER_GUIDE.md ../LICENSE dist/OpenIAW-$v/
+          cp target/release/openiaw-setup.exe dist/OpenIAW-$v-setup.exe
+          cd dist && 7z a OpenIAW-$v-windows.zip OpenIAW-$v
+      - name: Draft pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          gh release create "$GITHUB_REF_NAME" --draft --prerelease --title "OpenIAW $v" \
+            --notes "Built by GitHub Actions from $GITHUB_SHA. Not yet tested on a real car: see the README." \
+            dist/OpenIAW-$v-setup.exe dist/OpenIAW-$v-windows.zip

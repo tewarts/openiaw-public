@@ -21,6 +21,7 @@ install a release from the repository's Releases page.
 
 - **Using it:** [rust/docs/USER_GUIDE.md](rust/docs/USER_GUIDE.md) (connecting, the simulators, tests and how they
   are kept safe, recordings, the EPROM tools)
+- **Testing it on a car, and reporting what you find:** [rust/docs/TESTING.md](rust/docs/TESTING.md)
 - **Bench testing:** [rust/docs/BENCH_KIT.md](rust/docs/BENCH_KIT.md)
 - **What changed:** [CHANGELOG.md](CHANGELOG.md), including the family definition file versions
 - **The ECU facts:** [rust/crates/iaw-core/families/](rust/crates/iaw-core/families/), described in its SCHEMA.md

@@ -64,6 +64,10 @@ fn test_rows(family: KwpFamily) -> Vec<KwpTestRow> {
 
 pub fn run_test(app: &App, index: i32) {
     app.set_kwp_test_confirm(-1);
+    // the experimental tests stay off until the user switches them on
+    if !crate::prefs::tests_opted_in() {
+        return;
+    }
     RUNNING.with(|r| {
         if let Some(r) = r.borrow().as_ref() {
             r.stop_test.store(false, Ordering::Relaxed);

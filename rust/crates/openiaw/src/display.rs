@@ -771,6 +771,9 @@ fn show_interlock(v: &mut View, app: &App, snap: &Snapshot, fam: &Family) {
     let lost = snap.state == Some(iaw_core::session::State::Lost);
     let fresh = |name: &str| snap.values.get(name).filter(|r| !r.stale && !lost).map(|r| r.value);
     let mut checks: Vec<(String, i32)> = Vec::new();
+    if !crate::prefs::tests_opted_in() {
+        checks.push(("Experimental tests switched off (see above)".into(), 2));
+    }
     if v.tests_allowed && snap.state == Some(iaw_core::session::State::Identified) {
         checks.push(("Identified from its own ID frame".into(), 0));
     } else {

@@ -809,11 +809,23 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     // ---- actions that change the car
+    app.set_tests_opted_in(prefs::tests_opted_in());
+    {
+        let weak = window.as_weak();
+        app.on_tests_opt_in(move |on| {
+            prefs::set_tests_opted_in(on);
+            weak.unwrap().global::<App>().set_tests_opted_in(prefs::tests_opted_in());
+        });
+    }
     {
         let weak = window.as_weak();
         app.on_test_requested(move |id| {
             let w = weak.unwrap();
             let app = w.global::<App>();
+            // the experimental tests stay off until the user switches them on
+            if !prefs::tests_opted_in() {
+                return;
+            }
             if display::confirm_for(&app, &id) {
                 app.set_confirm_open(true);
             }
@@ -822,6 +834,9 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let state = state.clone();
         app.on_test_confirmed(move |id, cylinders_cleared| {
+            if !prefs::tests_opted_in() {
+                return;
+            }
             if let Some(c) = &state.borrow().connection {
                 let _ = c.commands.send(Command::RunTest { id: id.to_string(), cylinders_cleared });
             }
@@ -847,6 +862,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() == Some("--snapshot") {
         snapshot::set_running();
+        app.set_tests_opted_in(prefs::tests_opted_in());
         let dir = std::path::PathBuf::from(args.next().unwrap_or_else(|| ".".into()));
         let sim = args.next().and_then(|s| s.parse().ok()).unwrap_or(0);
         match args.next() {

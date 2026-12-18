@@ -2,6 +2,7 @@
 
 import { ScrollView, ComboBox, CheckBox } from "std-widgets.slint";
 import { Palette, Fonts, Sizes, SectionHeading, ColumnHead, Notice, Btn, DangerBtn } from "theme.slint";
+import { OptInPanel } from "tests.slint";
 
 export struct KwpRow {
     label: string,
@@ -55,6 +56,8 @@ export component KwpScreen inherits ScrollView {
     in-out property <int> test-confirm;
     // an injector test ran and the user has not yet said the cylinders are cleared
     in property <bool> cylinders-uncleared;
+    in property <bool> opted-in;
+    callback opt-in(bool);
     in-out property <bool> cylinders-ticked;
     in-out property <bool> sim-engine;
     callback test-run(int);
@@ -307,6 +310,12 @@ export component KwpScreen inherits ScrollView {
                 wrap: word-wrap;
                 color: Palette.grey;
             }
+            OptInPanel {
+                opted-in: root.opted-in;
+                changed(on) => {
+                    root.opt-in(on);
+                }
+            }
             if root.simulated: CheckBox {
                 text: "Simulator: engine running (untick to try the tests)";
                 checked <=> root.sim-engine;
@@ -353,7 +362,7 @@ export component KwpScreen inherits ScrollView {
                     }
                     if root.test-running != i: Btn {
                         text: "Run";
-                        enabled: root.test-running < 0 && root.test-confirm < 0;
+                        enabled: root.opted-in && root.test-running < 0 && root.test-confirm < 0;
                         clicked => {
                             root.test-confirm = i;
                         }
