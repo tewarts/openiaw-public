@@ -81,7 +81,7 @@ P8 test framing (`end_by`, `stopped_status`), and the early IAW's note that faul
 
 ## Application
 
-### Not released yet
+### v0.1.4 (2026-12-18)
 
 - A hostile click-through of every screen ([rust/docs/UI_AUDIT.md](rust/docs/UI_AUDIT.md)) found no crash and 12
   faults, all fixed. The most important: a test confirmed twice, or while another test ran, could start by itself

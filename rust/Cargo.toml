@@ -4,7 +4,7 @@ members = ["crates/iaw-core", "crates/iaw-sim", "crates/openiaw", "crates/iaw-be
 
 [workspace.package]
 edition = "2024"
-version = "0.1.3"
+version = "0.1.4"
 license = "GPL-3.0-or-later"
 publish = false
 

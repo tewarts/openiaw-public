@@ -155,6 +155,8 @@ simulator and saves both maps with the engine's cells outlined.
 `openiaw --snapshot <folder> <simulator> scope` runs the drive cycle and checks the scope, Freeze and stepping.
 `openiaw --snapshot <folder> <simulator> polling` picks a few values, then AFR tuning, and saves the dialog.
 `openiaw --snapshot <folder> 0 rom <image.bin>` runs the image on the ROM simulator and saves the screens.
+`openiaw --snapshot <folder> 0 audit` clicks through every screen in 77 hostile steps (rust/docs/UI_AUDIT.md) and
+writes `audit.log` with the state after each.
 A snapshot run never changes the saved settings.
 
 In a replay, Space pauses and plays, and Left and Right step 1 s (with Shift, 10 s).
