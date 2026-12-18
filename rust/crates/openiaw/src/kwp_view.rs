@@ -250,6 +250,13 @@ fn run(
     if !raw_id.is_empty() {
         facts.push(fact("Identification bytes", &kwp::hex(&raw_id), true));
     }
+    // some ECUs carry the bike's or car's VIN in their identification: shown when one is there, never asked for
+    if let Some(vin) = iaw_core::vin::find_in(&id_text) {
+        facts.push(fact("VIN in the identification", &vin, true));
+        for l in iaw_core::vin::decode(&vin).into_iter().filter(|l| l.label != "Serial") {
+            facts.push(fact(&format!("VIN {}", l.label.to_lowercase()), &l.value, false));
+        }
+    }
     post(weak, move |app| {
         app.set_kwp_stage(2);
         app.set_kwp_status("Connected. Reading the values and the fault memory.".into());

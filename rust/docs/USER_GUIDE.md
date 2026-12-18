@@ -56,7 +56,10 @@ A frame that fails the parity and checksum rule is shown as rejected and never u
 
 - **Identification:** the frame, family, variant and its features, the lead type and link statistics, and the
   car profile (VIN, engine, chip, injectors, MAP sensor, notes), which is written into every recording.
-  **Copy identity** puts the page on the clipboard.
+  The VIN is decoded as you type it: the maker, the model where the published codes give it (the Delta's type 831;
+  the F40's engine, model and market), the check digit and the model year. Cars built for Europe usually carry 0
+  for both, so those say "not coded". No ECU here sends a VIN: it comes from the car's plate. A KWP2000 ECU whose
+  identification text holds a VIN shows it decoded too. **Copy identity** puts the page on the clipboard.
 - **Live values:** tiles in three groups (Engine, Mixture, Temperatures and electrical). Each shows the value, the
   sensor's signal voltage where it is known, and a trend over the last 10 or 20 s. `--` means no fresh reply; a
   tinted tile with a firm border looks implausible for its sensor (the ECU decides faults; this is only a hint).

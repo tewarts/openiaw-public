@@ -95,6 +95,9 @@ P8 test framing (`end_by`, `stopped_status`), and the early IAW's note that faul
 - Cancel at "ECU not identified"; Connect waits for the lead check; clearer messages for a busy COM port and a
   pulled lead.
 - The user and tester guides checked line by line against the screens and corrected.
+- **VIN decoder:** the car profile's VIN is decoded on the Identification screen (maker, model, check digit, model
+  year, serial), from published rules only (ISO 3779, 49 CFR 565.15, the Wikibooks maker and Ferrari tables). A VIN
+  in a KWP2000 ECU's identification text is decoded too. Nothing is sent to an ECU for it.
 
 ### v0.1.3 (2026-12-17)
 

@@ -84,6 +84,15 @@ thread_local! {
     static RETIRING: std::cell::RefCell<Option<std::thread::JoinHandle<()>>> = const { std::cell::RefCell::new(None) };
 }
 
+/// The car profile's VIN, decoded under the field.
+fn show_vin(app: &App, text: &str) {
+    let lines: Vec<VinLine> = iaw_core::vin::decode(text)
+        .into_iter()
+        .map(|l| VinLine { label: l.label.into(), value: l.value.into(), warn: l.warn })
+        .collect();
+    app.set_vin_lines(slint::ModelRc::new(slint::VecModel::from(lines)));
+}
+
 /// Waits up to `limit` for a worker to end.
 fn wait_for(t: &std::thread::JoinHandle<()>, limit: std::time::Duration) {
     let until = std::time::Instant::now() + limit;
@@ -437,6 +446,7 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let p = carprofile::load();
         app.set_car_values(strings(carprofile::FIELDS.iter().map(|(k, _)| p.get(*k).cloned().unwrap_or_default())));
+        show_vin(&app, p.get("vin").map(String::as_str).unwrap_or(""));
     }
     {
         let weak = window.as_weak();
@@ -445,6 +455,9 @@ fn main() -> Result<(), slint::PlatformError> {
             let app = w.global::<App>();
             let values = app.get_car_values();
             if (i as usize) < values.row_count() {
+                if carprofile::FIELDS.get(i as usize).is_some_and(|f| f.0 == "vin") {
+                    show_vin(&app, &text);
+                }
                 values.set_row_data(i as usize, text);
             }
         });
@@ -475,6 +488,9 @@ fn main() -> Result<(), slint::PlatformError> {
                 if let Some(v) = car.get(k) {
                     lines.push(format!("Car {}: {v}", title.to_lowercase()));
                 }
+            }
+            for l in iaw_core::vin::decode(car.get("vin").map(String::as_str).unwrap_or("")) {
+                lines.push(format!("VIN {}: {}", l.label.to_lowercase(), l.value));
             }
             let ok = arboard::Clipboard::new().and_then(|mut c| c.set_text(lines.join("\n"))).is_ok();
             app.set_car_note(if ok { "Identity copied to the clipboard" } else { "The clipboard could not be reached." }.into());

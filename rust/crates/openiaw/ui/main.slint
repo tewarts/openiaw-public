@@ -41,6 +41,13 @@ export struct Fact {
     mono: bool,
 }
 
+// one line of the decoded VIN; warn draws it in red
+export struct VinLine {
+    label: string,
+    value: string,
+    warn: bool,
+}
+
 export global App {
     // 0 connect, 1 identification, 2 live values, 3 fault memory, 4 dashboard, 5 actions that change the car, 6 EPROM, 7 both ECUs, 8 workshop, 9 KWP2000
     in-out property <int> screen: 0;
@@ -144,6 +151,8 @@ export global App {
     in property <[string]> car-labels;
     in property <[string]> car-values;
     in property <string> car-note;
+    // the car profile's VIN, decoded (empty with no VIN)
+    in property <[VinLine]> vin-lines;
     callback car-edited(int, string);
     callback car-save();
     callback copy-identity();
@@ -948,6 +957,31 @@ component IdentityScreen inherits ScrollView {
                 text: App.car-values[i];
                 edited(t) => {
                     App.car-edited(i, t);
+                }
+            }
+        }
+        if App.vin-lines.length > 0: VerticalLayout {
+            padding-top: Sizes.space-m;
+            Text {
+                text: "The VIN, decoded (from the published VIN rules; the ECU does not send a VIN)";
+                color: Palette.grey;
+                font-size: Sizes.body;
+            }
+            for l in App.vin-lines: HorizontalLayout {
+                padding-top: 2px;
+                padding-bottom: 2px;
+                spacing: Sizes.space-l;
+                Text {
+                    text: l.label;
+                    width: 220px;
+                    color: Palette.grey;
+                }
+                Text {
+                    text: l.value;
+                    horizontal-stretch: 1;
+                    max-width: 560px;
+                    wrap: word-wrap;
+                    color: l.warn ? Palette.red : Palette.ink;
                 }
             }
         }
