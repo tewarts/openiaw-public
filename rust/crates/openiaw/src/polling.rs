@@ -180,7 +180,14 @@ fn show(app: &App) {
         let p = p.borrow();
         if p.reads.is_empty() {
             app.set_polling_rows(ModelRc::new(VecModel::from(Vec::<PollRow>::new())));
-            app.set_polling_cycle("Connect first: the values to choose from come from the ECU.".into());
+            app.set_polling_cycle(
+                if app.get_replaying() {
+                    "A replay shows the values as they were recorded: which values are read is chosen while connected."
+                } else {
+                    "Connect first: the values to choose from come from the ECU."
+                }
+                .into(),
+            );
             app.set_polling_afr_text("".into());
             return;
         }

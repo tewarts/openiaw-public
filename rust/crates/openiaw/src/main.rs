@@ -347,6 +347,11 @@ fn main() -> Result<(), slint::PlatformError> {
             if st.connection.is_some() {
                 return;
             }
+            if app.get_lead_checking() {
+                // the check holds the port: a Connect now would fail with "Access denied"
+                app.set_error_text("Wait for the lead check to finish, then press Connect.".into());
+                return;
+            }
             let other = app.get_other_port().trim().to_string();
             if other.is_empty() && app.get_port_index() < 0 {
                 app.set_error_text("Choose a lead or a simulator first.".into());

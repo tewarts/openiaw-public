@@ -112,7 +112,16 @@ pub struct Link {
     pub stats: LinkStats,
     pub last_trouble_at: Option<f64>,
     latency_ms: VecDeque<f64>,
+    /// exchanges in a row, with no echo expected, whose command came back followed by a second byte
+    echo_hints: u8,
+    /// exchanges in a row, with an echo expected, whose first byte was not the command
+    echo_misses: u8,
 }
+
+/// Exchanges in a row that must look like a missed echo before the line is taken to echo.
+const ECHO_HINTS: u8 = 2;
+/// Missing echoes in a row before the echo is checked again (an adapter that stopped echoing, or a lead pulled out).
+const ECHO_MISSES: u8 = 3;
 
 impl Link {
     pub fn new(port: Box<dyn Port>, clock: Arc<dyn Clock>) -> Self {
@@ -127,6 +136,8 @@ impl Link {
             stats: LinkStats::default(),
             last_trouble_at: None,
             latency_ms: VecDeque::with_capacity(200),
+            echo_hints: 0,
+            echo_misses: 0,
         }
     }
 
@@ -159,6 +170,8 @@ impl Link {
     /// Sends 0x00, which the ECU ignores, up to three times. An echoing (single K-line) lead returns it; a slow
     /// adapter is given the whole reply time, and two of three probes decide.
     pub fn detect_echo(&mut self) -> Result<bool, LinkError> {
+        self.echo_hints = 0;
+        self.echo_misses = 0;
         let mut yes = 0;
         for probe in 0..3 {
             self.purge()?;
@@ -207,17 +220,26 @@ impl Link {
         if cmd == 0 || cmd >= 0x80 {
             return Err(LinkError::NotARead(cmd));
         }
-        let Some(echo) = self.echo else {
+        let Some(mut echo) = self.echo else {
             return Err(LinkError::Port("detect_echo() must run before the first exchange".into()));
         };
         for _ in 0..=self.retries {
             self.purge()?;
             let t0 = self.clock.now();
             self.port.write_bytes(&[cmd])?;
-            if echo && self.port.read_byte(self.reply_timeout)? != Some(cmd) {
-                self.stats.echo_errors += 1;
-                self.trouble();
-                continue;
+            if echo {
+                if self.port.read_byte(self.reply_timeout)? != Some(cmd) {
+                    self.stats.echo_errors += 1;
+                    self.trouble();
+                    self.echo_misses += 1;
+                    if self.echo_misses >= ECHO_MISSES {
+                        // the echo has stopped coming: probe the line again rather than fail every read
+                        self.echo_misses = 0;
+                        echo = self.detect_echo()?;
+                    }
+                    continue;
+                }
+                self.echo_misses = 0;
             }
             let Some(mut reply) = self.port.read_byte(self.reply_timeout)? else {
                 self.stats.timeouts += 1;
@@ -227,11 +249,20 @@ impl Link {
                 continue;
             };
             if !echo && reply == cmd {
-                // the command coming back may be an echo the probe missed: a second byte settles it
+                // the command coming back may be an echo the probe missed: a second byte says so. One stray byte
+                // is not enough to change how the line is read; two exchanges in a row are.
                 if let Some(second) = self.port.read_byte(Duration::from_millis(100))? {
-                    self.echo = Some(true);
+                    self.echo_hints += 1;
+                    if self.echo_hints >= ECHO_HINTS {
+                        self.echo_hints = 0;
+                        self.echo = Some(true);
+                    }
                     reply = second;
+                } else {
+                    self.echo_hints = 0;
                 }
+            } else if !echo {
+                self.echo_hints = 0;
             }
             self.stats.exchanges += 1;
             if self.latency_ms.len() == 200 {

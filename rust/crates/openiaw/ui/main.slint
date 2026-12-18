@@ -501,15 +501,15 @@ component ConnectScreen inherits ScrollView {
         HorizontalLayout {
             spacing: Sizes.space-m;
             alignment: start;
-            if !App.connected && App.connect-stage != 1: Btn {
+            if !App.connected && App.connect-stage != 1 && App.connect-stage != 3: Btn {
                 text: "Connect";
                 primary: true;
                 clicked => {
                     App.connect();
                 }
             }
-            if App.connected || App.connect-stage == 1: Btn {
-                text: App.connect-stage == 1 ? "Cancel" : App.replaying ? "Stop the replay" : "Disconnect";
+            if App.connected || App.connect-stage == 1 || App.connect-stage == 3: Btn {
+                text: App.connect-stage == 1 || App.connect-stage == 3 ? "Cancel" : App.replaying ? "Stop the replay" : "Disconnect";
                 clicked => {
                     App.disconnect();
                 }

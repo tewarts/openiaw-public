@@ -8,7 +8,8 @@
 //! - 16v (WH4W.08 90K-9B / 90M-9C, Evo 1): injection 16 x 16 at 0x3640, rpm axis 0x3600, MAP axis 0x3620;
 //!   ignition 10 x 16 at 0x3860, rpm axis 0x3820, MAP axis 0x3840; rpm cuts at 0x3A6A
 //! - 8v (WH4E.03 0A0-F6): injection 13 x 16 at 0x3A40, rpm 0x3A00, MAP 0x3A20; ignition 8 x 16 at 0x3C20,
-//!   rpm 0x3BF0, MAP 0x3C10
+//!   rpm 0x3BF0, MAP 0x3C10; rpm cuts at 0x3CB2 (the 8v ROM's rev limiter reads them with SUBD $FCB2 / $FCB4 at
+//!   $CEEE, the same routine as the 16v's SUBD $FA6A / $FA6C at $D0DB)
 //!
 //! Axes are 16-bit words: rpm = 1,875,000 / raw, MAP = raw / 893 bar (16v) or raw / 1441 bar (8v). Ignition cells
 //! are raw / 4 degrees, the same unit as the advance read 0x05. Injection cells are raw (unit not known).
@@ -69,7 +70,7 @@ pub const LAYOUTS: [Layout; 2] = [
             MapSpec { name: "Injection", cells: 0x3A40, rows: 13, cols: 16, rpm_axis: 0x3A00, map_axis: 0x3A20, map_div: 1441.0, cell_div: 1.0, unit: "raw" },
             MapSpec { name: "Ignition", cells: 0x3C20, rows: 8, cols: 16, rpm_axis: 0x3BF0, map_axis: 0x3C10, map_div: 1441.0, cell_div: 4.0, unit: "deg BTDC" },
         ],
-        rpm_cuts: None,
+        rpm_cuts: Some(0x3CB2),
     },
 ];
 

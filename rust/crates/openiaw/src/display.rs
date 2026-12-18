@@ -518,6 +518,16 @@ pub fn disconnected(w: &MainWindow, error: Option<String>) {
     app.set_tests_allowed(false);
     app.set_interlock_summary("".into());
     app.set_interlock_ready(false);
+    // the connection failed in the middle of a test (the lead pulled out, an internal error): no result will come,
+    // and the test may still be running
+    if app.get_test_running() && error.is_some() {
+        app.set_test_status_warn(true);
+        app.set_test_status(
+            "The connection ended in the middle of a test, so its stop could not be sent or confirmed. Switch the ignition off."
+                .into(),
+        );
+        app.set_test_alert(true);
+    }
     app.set_test_running(false);
     app.set_test_progress(0.0);
     app.set_confirm_open(false);

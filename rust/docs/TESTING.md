@@ -12,7 +12,8 @@ Reports from real cars and bench ECUs are what will move it out of beta.
   switch tests on*). A test runs a real part: the fuel pump, injectors, coil or a valve. Use them on a bench ECU, or
   on a car with the engine stopped, the fuel system closed, nothing near the engine bay and a way to stop the test.
   The injector test sprays fuel into the cylinders: clear them before any ignition test.
-- **Clear faults** erases the ECU's fault memory. Write the faults down, or record them, first.
+- **Clear faults** (on the Evo 2 and the KWP2000 ECUs) erases the ECU's fault memory. Write the faults down, or
+  record them, first.
 - OpenIAW never writes or flashes the EPROM.
 - The lead and the connection are as in the [user guide](USER_GUIDE.md#what-you-need-for-a-car): an FTDI KKL lead
   with its latency timer at 1 ms, and 12 V on its pin 16.

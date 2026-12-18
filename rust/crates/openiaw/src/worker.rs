@@ -112,7 +112,14 @@ fn open(choice: PortChoice, families: &Families, clock: Arc<dyn Clock>) -> Resul
         }
         PortChoice::Replay(_) => Err("a replay has no port".into()),
         PortChoice::Named(name) => {
-            let port = open_port(&name).map_err(|e| format!("Could not open {name}: {e}"))?;
+            let port = open_port(&name).map_err(|e| {
+                let hint = if e.to_string().to_lowercase().contains("denied") {
+                    " Another program (a terminal, another tester, a second OpenIAW) may have it open."
+                } else {
+                    ""
+                };
+                format!("Could not open {name}: {e}.{hint}")
+            })?;
             let (port, _) = crate::capture::wrap(port, &name, "IAW");
             Ok((Link::new(port, clock), ID_WINDOW_S))
         }
@@ -233,7 +240,7 @@ fn session_loop(
         let snap = match poller.poll_once(&mut s) {
             Ok(snap) => snap,
             Err(LinkError::Port(e)) => {
-                let why = format!("The line stopped working: {e}");
+                let why = format!("The lead stopped working (unplugged, or the adapter reset?): {e}. Plug it back in and press Connect.");
                 stop_log(&s, &mut recorder, post, Some(&why));
                 return Err(why);
             }

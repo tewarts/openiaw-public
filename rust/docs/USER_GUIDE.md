@@ -10,7 +10,7 @@ path and asks first.
 
 ## Installing
 
-Run `OpenIAW-0.1.0-setup.exe`. It installs for your Windows user only (no administrator rights), in
+Run the installer from the release page (`OpenIAW-<version>-setup.exe`). It installs for your Windows user only (no administrator rights), in
 `%LOCALAPPDATA%\Programs\OpenIAW`, with a Start menu entry, and appears in Settings > Apps, where it can be removed.
 Or unpack the zip anywhere and run `openiaw.exe`: it needs nothing else.
 
@@ -47,8 +47,8 @@ adapter answers.
 | --- | --- |
 | **Identified** from its own frame | Everything that ECU has: values, faults, tests |
 | **Family only** (a known family, an unknown code) | Read only |
-| **No valid frame** | The screen lists what to check. Try again, or use Skip ISO |
-| **Skip ISO** (the engine is already running, so no frame can come) | Pick the ECU by hand; read only |
+| **No valid frame** | The screen lists what to check. **Try again** (a fresh key cycle), **Cancel**, or pick the ECU by hand |
+| **Use this ECU, read only** (the factory tester's Skip ISO, for when the engine is already running and no frame can come) | Pick the family and variant by hand; read only |
 
 A frame that fails the parity and checksum rule is shown as rejected and never used.
 
@@ -85,15 +85,19 @@ stopped, nothing near the engine bay and a way to stop the test.
 
 The red **Actions that change the car** button in the header opens the tests. A test starts only when:
 
-- the ECU was identified from its own frame (never on Skip ISO or Family only);
+- the ECU was identified from its own frame (never on a hand pick or Family only);
 - the engine is stopped: five fresh readings of 0 rpm;
 - the battery reads 11 V or more;
 - the link has been clean (no timeout, no bad echo) for 3 s;
 - after an injector test, you have confirmed the cylinders were cleared before any ignition test.
 
 Each test shows the exact bytes and asks first. The ECU runs the output on its own timer and reports the end.
-**Abort**, a timeout, a bad echo and closing the program all send `0xFF`. If the lead is pulled mid-test,
-the screen says so and tells you to switch the ignition off; the ECU ends the test by itself.
+**Abort**, a timeout, a bad echo, Disconnect and closing the program all send `0xFF`. If the lead is pulled
+mid-test, the stop cannot be sent: the screen says so and tells you to switch the ignition off. One test runs at a
+time; a second press while one runs is ignored.
+
+On the Evo 2 (P8), **Clear stored faults** is one of these tests (`0x86`). The earlier IAW has no clear command: it
+forgets its faults at the next key-off.
 
 ## Two ECUs (Ferrari F40, 288 GTO)
 
@@ -106,7 +110,7 @@ between the banks.
 
 On the **KWP2000** screen pick the family and the lead and press **Connect** with the ignition on (fast init; tick
 the 5-baud wake-up if the ECU does not answer). It reads the identification, the values of that family's map and
-the fault list. **Clear faults** asks first and sends `14 FF 00`; switch the ignition off and on afterwards.
+the fault list. If the ECU stops answering (an ignition cycle, a loose plug) it wakes it again by itself. **Clear faults** asks first and sends `14 FF 00`; switch the ignition off and on afterwards.
 
 **Actuator tests** (as IAWDiag drives them, `30 identifier 07` to start, `30 identifier 00` to stop): each needs
 three fresh 0 rpm readings, runs for the time shown (1 s for an injector, 3-5 s for the rest), stops at once if
@@ -119,8 +123,8 @@ Reprogramming is not offered: the security key it needs is not known.
 
 ## Recording and replay
 
-**Record** in the status bar writes the session to `Documents\OpenIAW recordings` as CSV (the same v5 format the
-Python version wrote, so old recordings replay). Tests and gaps are written as events. The Connect screen lists
+**Record** in the status bar writes the session to `Documents\OpenIAW recordings` as CSV (format v5; recordings from
+earlier versions replay too). Tests and gaps are written as events. The Connect screen lists
 the recordings; a replay drives every screen as if live, with pause, 0.25x-16x, and a timeline to click or drag,
 marked at each event. Space pauses, Left and Right step (Shift for 10 s). Nothing is sent during a replay.
 
@@ -168,10 +172,12 @@ JSON reports to `bench_reports`. Ctrl+C aborts a running test with `0xFF` and st
 | What you see | What to check |
 | --- | --- |
 | No valid ID frame | Ignition off before Connect and on within 10 s; the lead in the diagnostic socket; the right COM port; 12 V on the lead's OBD pin 16 |
-| Tests off: not positively identified | Turn the key off and on again so the ECU sends its frame. Skip ISO is always read only |
+| Could not open COM*n*: access denied | Another program has the port: a terminal, another scan tool, a second OpenIAW, or the lead check still running |
+| The lead stopped working | The USB lead was pulled or the adapter reset: plug it back in and press Connect. A recording is saved up to that point |
+| Tests off: not positively identified | Turn the key off and on again so the ECU sends its frame. A hand pick is always read only |
 | Test refused: timeout or bad echo | Check the lead and connector, wait 3 s, try again |
 | Test refused: battery below 11 V | Charge the battery or fit a charger |
 | Test refused: engine turning, or no fresh engine speed | Stop the engine; if it is stopped, the link is not answering reliably |
-| Values show `--` | No fresh reply: check the lead; the session recovers by itself |
+| Values show `--` | No fresh reply: check the lead; the session recovers by itself (after three good replies in a row) |
 | Engine speed drops to `--` with the engine running | Set the lead's latency timer to 1 ms |
 | KWP2000: no session with the ECU | Ignition on; try the 5-baud wake-up; the lead needs 12 V |

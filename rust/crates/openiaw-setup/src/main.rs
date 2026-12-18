@@ -270,3 +270,30 @@ fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quoted_paths_cannot_end_the_string() {
+        assert_eq!(ps_quote(Path::new(r"C:\Users\O'Neil\OpenIAW")), r"'C:\Users\O''Neil\OpenIAW'");
+        // PowerShell also ends a string on the typographic quotes
+        assert_eq!(ps_quote(Path::new("C:\\a\u{2019}b")), "'C:\\a\u{2019}\u{2019}b'");
+        // nothing else is touched: $ and ` stay as they are inside single quotes
+        assert_eq!(ps_quote(Path::new(r"C:\$env`x")), r"'C:\$env`x'");
+    }
+
+    #[test]
+    fn uninstall_refuses_a_folder_it_did_not_make() {
+        let dir = std::env::temp_dir().join(format!("openiaw-setup-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let keep = dir.join("openiaw.exe");
+        std::fs::write(&keep, b"not ours").unwrap();
+        let o = Options { quiet: true, dir: dir.clone(), shortcuts: false, uninstall: true };
+        assert!(uninstall(&o).is_err());
+        assert!(keep.exists(), "a file in a folder without the marker was removed");
+        std::fs::remove_file(&keep).unwrap();
+        std::fs::remove_dir(&dir).unwrap();
+    }
+}

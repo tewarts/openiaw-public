@@ -83,16 +83,28 @@ impl Recorder {
             std::fs::create_dir_all(dir).map_err(|e| format!("Could not make {}: {e}", dir.display()))?;
         }
         // never over an existing recording: two recordings in the same second, or two programs, get their own files
-        let (file, path) = (1..100)
-            .find_map(|n| {
-                let p = if n == 1 {
-                    path.to_path_buf()
-                } else {
-                    path.with_file_name(format!("{} ({n}).csv", path.file_stem().unwrap_or_default().to_string_lossy()))
-                };
-                std::fs::OpenOptions::new().write(true).create_new(true).open(&p).ok().map(|f| (f, p))
-            })
-            .ok_or_else(|| format!("Could not write {}: the name is taken", path.display()))?;
+        // only a taken name is worth another try: any other error is the folder's, and is reported as it is
+        let mut opened = None;
+        let mut why = String::from("the name is taken");
+        for n in 1..100 {
+            let p = if n == 1 {
+                path.to_path_buf()
+            } else {
+                path.with_file_name(format!("{} ({n}).csv", path.file_stem().unwrap_or_default().to_string_lossy()))
+            };
+            match std::fs::OpenOptions::new().write(true).create_new(true).open(&p) {
+                Ok(f) => {
+                    opened = Some((f, p));
+                    break;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => {
+                    why = e.to_string();
+                    break;
+                }
+            }
+        }
+        let (file, path) = opened.ok_or_else(|| format!("Could not write {}: {why}", path.display()))?;
         let path = path.as_path();
         let reads = s.available_reads();
         let units: BTreeMap<String, String> = reads.iter().map(|(n, r)| (n.clone(), r.unit.clone())).collect();

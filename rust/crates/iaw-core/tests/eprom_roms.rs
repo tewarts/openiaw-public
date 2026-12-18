@@ -136,7 +136,8 @@ fn layout_8v() {
     let (inj, ign) = (i.map_view("Injection").unwrap(), i.map_view("Ignition").unwrap());
     assert_eq!((inj.map_bar.len(), ign.map_bar.len()), (13, 8));
     assert_eq!((inj.rpm[0], inj.rpm[15]), (800, 5990));
-    assert!(i.rpm_cuts().is_empty());
+    // the same two cuts as the 16v, the other way round (the 8v's rev limiter at $CEEE)
+    assert_eq!(i.rpm_cuts(), [6996, 7296]);
 }
 
 #[test]

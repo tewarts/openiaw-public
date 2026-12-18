@@ -87,6 +87,14 @@ P8 test framing (`end_by`, `stopped_status`), and the early IAW's note that faul
   faults, all fixed. The most important: a test confirmed twice, or while another test ran, could start by itself
   when the first ended. Run buttons are now offered only while every check passes.
 - `--snapshot <folder> <sim> audit` runs the click-through again.
+- A second reading of every change since v0.1.0 ([rust/docs/AUDIT_2026-12.md](rust/docs/AUDIT_2026-12.md), "Second
+  look"). Fixed: one stray byte could switch the line to echo for good and fail every read after it; a lead pulled
+  out during a test now says to switch the ignition off; a recording that cannot be written gives the real reason.
+- Tests on faulty lines: a lead pulled out mid-read, the wrong COM port, slow and echoing adapters.
+- The 8v ROM's rev limits (6996 and 7296 rpm) are shown on the EPROM screen, as for the 16v.
+- Cancel at "ECU not identified"; Connect waits for the lead check; clearer messages for a busy COM port and a
+  pulled lead.
+- The user and tester guides checked line by line against the screens and corrected.
 
 ### v0.1.3 (2026-12-17)
 

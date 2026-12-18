@@ -10,13 +10,14 @@
 //! time_ms,event,data
 //! 0.000,baud,5000
 //! 2513.204,rx,55
-//! 2515.311,rx,B3 80
+//! 2515.311,rx,B3
+//! 2517.402,rx,80
 //! 2600.050,tx,01
 //! 2601.902,rx,01
 //! ```
 //!
-//! `time_ms` counts from when the capture started. Events: `tx` (bytes written), `rx` (bytes read, one line per
-//! read call), `baud`, `purge`, `break_on`, `break_off`, `note`. The capture never changes what goes on the line,
+//! `time_ms` counts from when the capture started. Events: `tx` (bytes written), `rx` (one byte read, one line a
+//! byte), `baud`, `purge`, `break_on`, `break_off`, `note`. The capture never changes what goes on the line,
 //! and a write error to the file only stops the capture.
 
 use crate::link::Port;

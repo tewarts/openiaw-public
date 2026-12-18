@@ -325,7 +325,9 @@ impl SimEcuPort {
             return [(0x15, if synced { 0x04 } else { 0x00 })].into();
         }
         let mut status = 0x01; // "ECU in diagnostic mode": always set on the 16v ROM
-        if raws.get("throttle").copied().unwrap_or(255) <= 12 {
+        // at or below the learned idle, or wide open (above raw 210), as the 16v ROM sets it
+        let throttle = raws.get("throttle").copied().unwrap_or(255);
+        if throttle <= 12 || throttle > 210 {
             status |= 0x08;
         }
         if raws.get("map").copied().unwrap_or(255) < 0x30 {
