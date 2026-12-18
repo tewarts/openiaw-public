@@ -1,6 +1,6 @@
 # Ground truth: every formula and constant, and where it comes from
 
-Checked 2026-12-17 against family files version 2026-12-17.2. Every fact OpenIAW uses is listed here with its
+Checked 2026-12-17 against family files version 2026-12-17.3. Every fact OpenIAW uses is listed here with its
 source, how it was checked, and its status. A fact counts as confirmed only when it was checked against primary
 evidence outside this program: the ECU's own ROM code, the factory tester's (FLT) own code or text, or the workshop
 manual. Agreement with OpenIAW's own tests or simulators does not count.
@@ -61,7 +61,7 @@ On the others it shows the raw value, and with an unknown ECU it is not shown.
 | Read tables, per ROM | 16v Mk1/Mk2/Evo 24 entries; 8v Kat, Evo 8v Kat 20; 8v, HF 4WD 17 | rom | Each ROM's table, entry = command − 1 |
 | Evo 2 read table | 0x40 entries at $FD90; 0x30-0x35 point at the ID frame, 0x36-0x3F at the part number | rom | Evo 2 ROM |
 | Evo 2 link speed | 7812.5 baud | rom | ROM $90B9 writes BAUD $22 (8 MHz crystal); FLT M23-A uses the same speed |
-| Evo 2 ID burst speed | listen at 5000, then 1200 | **unverified** | Not traced in the 68HC11 ROM. IAWDiag listens at 1200 on other families |
+| Evo 2 ID burst speed and framing | 5000 baud, 1 start, 8 data, 3 stop, not inverted | rom | Evo 2 ROMs Mk1 and Mk2, routine $95CD: 12 bits a byte at 400 E-cycles each (200 µs), bytes from $87F2, about 2 ms gaps; the same 2 MHz E clock gives the 7812.5 link |
 | Evo 2 reply timeout, gap and retries | 1000 ms, 15 ms, 3 | independent | IAWDiag's P8 driver |
 | ID burst length | about 18.4 ms | rom | Bit timing of the 16v routine |
 
@@ -78,7 +78,8 @@ Every read, test and per-ECU override, with its formula, status and source, is i
   - lambda_factor and its closed-loop bit 6 (derived);
   - the self-adaptation reads 0x1B and 0x1C, and the fault counters (derived);
   - status bits 3, 6 and 7, and fault bits 10.4 and 10.5 (derived);
-  - individual injector tests 0x8C-0x8F (derived; not in the factory test table);
+  - individual injector tests 0x8C-0x8F (derived: RP Lab's P8 test list and M23-A both show single-injector
+    tests exist, but the bytes come from the IAW Scan 2 lineage only);
   - injection time ÷ 250 (the report only; the factory item is a special display that was not run).
 - **The 8v and HF 4WD** use the M6 family's scalings, which were not checked against the M1-C cartridge. Their
   variant notes say so.
@@ -108,7 +109,9 @@ Every read, test and per-ECU override, with its formula, status and source, is i
   are also in it.
 - **Values and fault texts.** These match the IAWDiag report's tables.
 - **Status: independent.** One tool, and no factory or ECU source. Which identifiers each family supports also
-  rests on that report.
+  rests on that report. A search for a second source found none: Beard's other readers are the same author, IAW
+  Scan covers the older 8F/16F/18F, and the open KWP2000 libraries (for example aster94/Keyword-Protocol-2000)
+  cover Japanese bikes only. Only a capture from a bike can confirm it.
 
 ## EPROM maps
 
@@ -126,8 +129,10 @@ Every read, test and per-ECU override, with its formula, status and source, is i
 
 - **From the workshop manual.** All of these were found in the manual's text: resistances, voltages, pins, and the
   throttle's 0.15 V ("0,150 volt"). The "3750 rpm" step is in M23-A.
-- **From nothing traceable.** 23 rows of `reference.json`, mostly pinout rows, come from the v4 program's table and
-  say "unsourced (v4 table)" on screen. They need checking against a wiring diagram before they are trusted.
+- **From nothing traceable: removed.** 23 rows of `reference.json` came from the v4 program's table with no
+  source: the whole IAW 06/08/16/18 pin table (a family OpenIAW does not read), five F40 rows and the Delta's pin
+  13 row. No source in the research could confirm them (RP Lab's pin sheets are for its own converted ECUs), so
+  they were taken out rather than shown.
 - **Sensor signal volts** (`tiles.rs`, early IAW). Shown as converter reading × 5 / 256, and inverted for the 16v
   CO trimmer.
   - The inversion is from the ROM.
@@ -140,6 +145,9 @@ Every read, test and per-ECU override, with its formula, status and source, is i
 - **Bank pin.** Which loom pin sets the bank is unverified.
 - **Cross-bank limits.** Throttle 0.15 V, plenum 45 mbar and thermal 10 °C are rules of thumb from the v4 program,
   and they only warn.
+- **Tests.** RP Lab lists the F40's tests as injectors 1-4 per bank, ignition 1 and 2, the boost valve and an "aux
+  device on pin 12". That differs from the early IAW's five tests, which is one more reason OpenIAW offers no F40
+  tests.
 
 ## Design choices (not ECU facts)
 
@@ -176,10 +184,10 @@ The gaps are in evidence, not in features:
 1. **Never run against a real ECU.** Every check so far is against emulated ROMs, the factory tester's code and
    simulators. The serial timing, adapters and real sensor noise are untested.
 2. **The actuator tests** are confirmed in the ROM for the early IAW, but have never driven a real injector or pump.
-3. **P8 (Evo 2).** The ID burst speed, the test sequence and several reads are not yet confirmed.
+3. **P8 (Evo 2).** The test sequence and several reads are not yet confirmed (the ID burst speed now is).
 4. **KWP2000** rests on one hobby tool.
 5. **F40.** The frame and commands are unknown, so it is read-only and best treated as a preview.
-6. **Pinout rows.** 23 rows have no source.
+6. **Actuator tests** are switched off until the user switches them on, with a warning, on both test screens.
 
 **Recommendation.** Open a limited beta for reading data and for the simulators, with the README warning and the
 actuator tests marked experimental. Before a wider release:

@@ -3,7 +3,7 @@
   "family": "iaw-early-b380",
   "label": "Weber-Marelli IAW early (Delta HF 4WD, Integrale 8v, 8v Kat, 16v, Evo 1)",
   "protocol": "fiat-single-byte",
-  "version": "2026-12-17.2",
+  "version": "2026-12-17.3",
   "family_code": "B3 80",
   "max_read_cmd": "0x18",
   "id": {

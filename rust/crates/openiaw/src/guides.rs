@@ -17,7 +17,7 @@ const THROTTLE_CLOSED_STATUS: &str = "Throttle closed (at or below learned idle)
 /// program's, as in the former Python version.
 const TOLERANCE: f64 = 25.0;
 const RESULTS: [(&str, &str); 3] = [("ok", "As expected"), ("fault", "Out of range"), ("skip", "Not checked")];
-const PIN_TABLES: [(&str, &str); 3] = [("delta", "Delta"), ("f40", "Ferrari F40"), ("iaw06", "IAW 06, 08, 16, 18")];
+const PIN_TABLES: [(&str, &str); 2] = [("delta", "Delta"), ("f40", "Ferrari F40")];
 
 #[derive(Default)]
 struct Guides {

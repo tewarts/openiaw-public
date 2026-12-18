@@ -7,6 +7,12 @@ its facts changes, and list it here.
 
 ## Family definition files
 
+### 2026-12-17.3 (both files)
+
+- P8: the ID burst is confirmed in both Evo 2 ROMs (routine `$95CD`): 5000 baud, 1 start, 8 data, 3 stop, not
+  inverted. The 1200-baud second try is gone.
+- P8: the single-injector tests note RP Lab's P8 test list; their bytes are still from one lineage only.
+
 ### 2026-12-17.2 (both files)
 
 Every formula and constant was traced to its source; see `rust/docs/GROUND_TRUTH.md`.
@@ -74,6 +80,16 @@ P8 test framing (`end_by`, `stopped_status`), and the early IAW's note that faul
   (`0x87`, `0x91`, `0x92`) disabled.
 
 ## Application
+
+### v0.1.2 (2026-12-17)
+
+- **Actuator tests are experimental and off at first.** Both test screens explain why and offer "I understand:
+  switch tests on"; the choice is kept, can be switched off again, and a test is refused in code without it.
+- **Ground truth:** every formula and constant traced to its source (`rust/docs/GROUND_TRUTH.md`). The 3-bar
+  switch point, the CO trimmer's centre, TRIMRAM and the P8 injector help were corrected; the Evo 2 ID burst is
+  confirmed; the F40 limits are marked as rules of thumb; 23 reference rows with no source were removed, among
+  them the IAW 06/08/16/18 pin table.
+- Licence: GPL-3.0-or-later. New: `rust/docs/TESTING.md` for beta testers and a test-report form on GitHub.
 
 ### v0.1.1 (2026-12-17)
 

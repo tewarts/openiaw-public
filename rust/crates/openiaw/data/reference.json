@@ -1455,13 +1455,6 @@
      "source": "IAW workshop manual pp. 1-12"
     },
     {
-     "pin": "Pin 13",
-     "part": "Bank Select Strap (F40) / Knock / Aux Input",
-     "spec": "F40 Right Bank 1-4 = GND (<0.2Ω) | Left Bank 5-8 = Open (N/C)",
-     "live": "BANK_ID",
-     "source": "unsourced (v4 table)"
-    },
-    {
      "pin": "Pin 15",
      "part": "Manifold pressure (MAP) sensor signal",
      "spec": "Key on, engine off: about 4.5 V (turbo versions 2 - 2.4 V) | Idle: about 0.5 - 0.7 V, read as the engine returns to idle after a blip",
@@ -1613,41 +1606,6 @@
   "f40": {
    "title": "35-pin connector, IAW 04F (Ferrari F40)",
    "rows": [
-    {
-     "pin": "Pin 12",
-     "part": "F40 Asymmetric Output: Right=Tachometer | Left=N/C",
-     "spec": "Right Bank (Pin 13=GND) drives Veglia Tachometer; Left Bank unused",
-     "live": "RPM",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 13",
-     "part": "F40 Bank Hardware Strap Identification",
-     "spec": "Right Bank 1-4: Grounded to Pin 1 (0V) | Left Bank 5-8: Floating (N/C, 5V)",
-     "live": "BANK_ID",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 14",
-     "part": "F40 Overboost Warning Lamp Driver",
-     "spec": "Right Bank 1-4: Drives dash Overboost Lamp above 2.15 bar abs",
-     "live": "MIL_STATE",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 16",
-     "part": "F40 Secondary Air Injection Solenoid (US Kat)",
-     "spec": "Controlled during cold start cat warm-up cycle",
-     "live": null,
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 34",
-     "part": "F40 Asymmetric Output: Right=VAE Idle | Left=Amal Boost",
-     "spec": "Right Bank 1-4 Pin 34 = VAE Idle Motor | Left Bank 5-8 Pin 34 = Amal Valve!",
-     "live": "VAE_DC",
-     "source": "unsourced (v4 table)"
-    },
     {
      "pin": "Pin 1",
      "part": "Power ground (engine block)",
@@ -1843,130 +1801,6 @@
      "spec": "Connector off: 2.4 - 3 Ω to pin 20 (later 12 - 18 Ω injectors)",
      "live": "INJ_MS",
      "source": "IAW workshop manual pp. 1-12"
-    }
-   ]
-  },
-  "iaw06": {
-   "title": "35-pin connector, IAW 06, 08, 16 and 18",
-   "rows": [
-    {
-     "pin": "Pin 1",
-     "part": "Ignition Coil 1 Low-Side Driver (Cyl 1-4)",
-     "spec": "Primary 0.4 - 0.8 Ω; Secondary 4000 - 6000 Ω",
-     "live": "IGN_DEG",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 2",
-     "part": "Diagnostic L-Line (1200-Baud Init Input)",
-     "spec": "Pulled high to +12V; 5-baud or 1200-baud wake-up",
-     "live": null,
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 4",
-     "part": "Idle Stepper Motor Phase A",
-     "spec": "Bipolar stepper winding ~50 - 60 Ω",
-     "live": "VAE_DC",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 5",
-     "part": "Idle Stepper Motor Phase B",
-     "spec": "Bipolar stepper winding ~50 - 60 Ω",
-     "live": "VAE_DC",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 11",
-     "part": "Crankshaft 60-2 Phonic Wheel VR Sensor (+)",
-     "spec": "550 - 950 Ω across Pins 11 & 28; >0.4V AC cranking",
-     "live": "RPM",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 13",
-     "part": "Engine Coolant Temp Sensor (ECT - NTC)",
-     "spec": "2200Ω @ 20°C | 200Ω @ 90°C (2.5V Cold / 0.55V Hot)",
-     "live": "ECT_V",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 14",
-     "part": "Regulated +5.0V Sensor Reference",
-     "spec": "4.90V - 5.10V DC (feeds MAP and TPS)",
-     "live": null,
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 15",
-     "part": "Diagnostic K-Line (Bidirectional Serial Data)",
-     "spec": "1200 baud ISO broadcast -> 9600 baud active polling",
-     "live": null,
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 16",
-     "part": "Sensor Ground Reference",
-     "spec": "< 0.05V to Power Ground Pin 17/34",
-     "live": null,
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 17",
-     "part": "Power Ground (Engine Block)",
-     "spec": "< 0.3 Ω to battery negative / block",
-     "live": null,
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 18",
-     "part": "Single-Point (SPI) or Bank Injector Driver",
-     "spec": "SPI: 1.2 - 1.6 Ω (16F) | MPI: 13 - 16 Ω (8F/18F)",
-     "live": "INJ_MS",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 19",
-     "part": "Ignition Coil 2 Low-Side Driver (Cyl 2-3)",
-     "spec": "Wasted spark pair 2-3",
-     "live": "IGN_DEG",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 29",
-     "part": "Heated Lambda Sensor Signal Input",
-     "spec": "0.10V - 0.90V DC oscillating at closed-loop",
-     "live": "PIN2_V",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 30",
-     "part": "Throttle Position Sensor (TPS PF1C/PF2C) Wiper",
-     "spec": "0.35V Closed | 4.50V WOT",
-     "live": "TPS_V",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 31",
-     "part": "Intake Air Temp Sensor (IAT - NTC)",
-     "spec": "2200Ω @ 20°C (2.5V Cold / 1.6V Hot)",
-     "live": "IAT_V",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 32",
-     "part": "Manifold Absolute Pressure (MAP) Sensor",
-     "spec": "4.4 - 4.7V KOEO NA | 1.1 - 1.5V Idle",
-     "live": "MAP1_V",
-     "source": "unsourced (v4 table)"
-    },
-    {
-     "pin": "Pin 35",
-     "part": "Main Relay +12V Supply",
-     "spec": "> 11.8V KOEO; > 13.5V Running",
-     "live": "BATT_V",
-     "source": "unsourced (v4 table)"
     }
    ]
   }

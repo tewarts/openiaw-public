@@ -3,18 +3,10 @@
   "family": "iaw-p8-cd85",
   "label": "Weber-Marelli IAW P8, family CD 85 (Delta Integrale Evo 2, IAW 4WG)",
   "protocol": "fiat-single-byte",
-  "version": "2026-12-17.2",
+  "version": "2026-12-17.3",
   "family_code": "CD 85",
   "max_read_cmd": "0x40",
-  "id": {
-    "baud": 5000,
-    "fallback_baud": 1200,
-    "framing": "not traced on the 68HC11 Evo 2 ROM",
-    "query": {"iso": ["0x30", "0x35"], "codric": ["0x36", "0x3F"]},
-    "note": "Listen at 5000 first and at 1200 on the next key cycle, or auto-baud on the 0x55 edges. The ID is also readable by query: 0x30-0x35 point at the frame stored in ROM, 0x36-0x3F at the ASCII part number.",
-    "source": "Evo 2 ROM read table $FD90 (30-35 -> $87F2, 36-40 -> $87E0); ID baud open (plan conflict #11)",
-    "confidence": "unverified"
-  },
+  "id": {"baud": 5000, "framing": "bit-banged on the SCI's TxD pin with the SCI off: 1 start, 8 data LSB first, 3 stop, not inverted; 400 E-cycles a bit (200 µs at the 2 MHz E clock that also gives the 7812.5 link); bytes 55, then CD 85, then the rest, about 2 ms apart", "query": {"iso": ["0x30", "0x35"], "codric": ["0x36", "0x3F"]}, "note": "The ID is also readable by query: 0x30-0x35 point at the frame stored in ROM, 0x36-0x3F at the ASCII part number.", "source": "Evo 2 ROMs Mk1 and Mk2, routine $95CD (sent from $9598: $87F2-$87F7); read table $FD90 (30-35 -> $87F2, 36-40 -> $87E0)", "confidence": "rom"},
   "link": {
     "baud": 7812.5,
     "fallback_baud": 7680,
@@ -186,7 +178,7 @@
     "items": [
       {"id": "fuel_pump", "byte": "0x80", "label": "Fuel pump", "duration_s": 30, "help": "You should hear the pump run for 30 seconds", "warning": "Fuel lines must be closed", "source": "FLT M23-A", "confidence": "factory"},
       {"id": "injectors", "byte": "0x81", "label": "Injectors in sequence", "duration_s": 20, "help": "You should hear the injectors click", "warning": "Fuel is sprayed into the cylinders; confirm they are cleared before any ignition test", "note": "Duration not given by the cartridge (special routine)", "source": "FLT M23-A", "confidence": "factory"},
-      {"id": "injector_1", "byte": "0x8C", "label": "Injector 1", "duration_s": 5, "warning": "Fuel is sprayed into the cylinder", "source": "IAW Scan 2 and Startrek (one lineage); M23-A offers individual injectors", "confidence": "derived"},
+      {"id": "injector_1", "byte": "0x8C", "label": "Injector 1", "duration_s": 5, "warning": "Fuel is sprayed into the cylinder", "source": "Byte: IAW Scan 2 and Startrek (one lineage). That P8 has single-injector tests: M23-A, and RP Lab's P8 test list", "confidence": "derived"},
       {"id": "injector_2", "byte": "0x8D", "label": "Injector 2", "duration_s": 5, "warning": "Fuel is sprayed into the cylinder", "source": "IAW Scan 2 and Startrek (one lineage)", "confidence": "derived"},
       {"id": "injector_3", "byte": "0x8E", "label": "Injector 3", "duration_s": 5, "warning": "Fuel is sprayed into the cylinder", "source": "IAW Scan 2 and Startrek (one lineage)", "confidence": "derived"},
       {"id": "injector_4", "byte": "0x8F", "label": "Injector 4", "duration_s": 5, "warning": "Fuel is sprayed into the cylinder", "source": "IAW Scan 2 and Startrek (one lineage)", "confidence": "derived"},
