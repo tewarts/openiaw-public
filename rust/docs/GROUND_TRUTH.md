@@ -227,7 +227,7 @@ Generated from the family files; the files are the authority if this goes out of
 | raw_14 | 0x14 | raw | rom | 16v ROM table $ED65 |
 | fault_15 | 0x15 | raw | rom | 16v ROM table $ED65 (RAM $1821); FLT M6-A config bit 0 |
 | map_3bar | 0x16 | 9.273·raw + 31 | factory | FLT M6-B conversion routine (golden vectors) |
-| overboost_command | 0x17+0x18 | 0.00300003·raw + 0 | factory | FLT M6-B conversion routine (golden vectors) |
+| overboost_command | 0x17+0x18 | 0.00300003·raw + 0 | factory | FLT M6-B conversion routine (golden vectors); the 16v ROM confirms 33,333 ticks = 100 % ($FC30) and holds 95 % (0x7BB3) at power-on and closed throttle ($C0B8, $CA27), seen on a real 16v at idle |
 
 | Test | Byte | Status | Source |
 |---|---|---|---|

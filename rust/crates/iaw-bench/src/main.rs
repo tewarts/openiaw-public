@@ -14,6 +14,8 @@
 //!         null-modem pair such as com0com
 //!     iaw-bench burst capture.csv [--channel 1]
 //!         decodes a logic-analyser capture of the pin 8 ID burst
+//!     iaw-bench capture "2026-12-18 141706 capture IAW COM2.txt"
+//!         reads an OpenIAW raw capture and says what each byte on the wire means
 //! ```
 
 mod bridge;
@@ -57,6 +59,30 @@ fn burst(args: &[String]) -> ExitCode {
     }
 }
 
+fn capture(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else { return usage() };
+    let families = match iaw_core::families::builtin_families() {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
+        }
+    };
+    let read = std::fs::read(path)
+        .map_err(|e| format!("{path} could not be read: {e}"))
+        .and_then(|b| iaw_core::capread::read(&String::from_utf8_lossy(&b), Some(&families)));
+    match read {
+        Ok(c) => {
+            print!("{}", iaw_core::capread::to_text(&c));
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(cmd) = args.first() else { return usage() };
@@ -65,6 +91,7 @@ fn main() -> ExitCode {
         "burst" => burst(rest),
         "rom-bridge" => bridge::main(rest),
         "gate" => gate::main(rest),
+        "capture" => capture(rest),
         _ => usage(),
     }
 }

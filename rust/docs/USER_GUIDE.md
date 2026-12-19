@@ -183,6 +183,7 @@ iaw-bench gate --port COM5 --car                         the same in the car, en
 iaw-bench gate --rom i16VMK1.bin                         a rehearsal of the gate on the ROM emulator
 iaw-bench rom-bridge --rom i16VMK1.bin --tcp 7000        an emulated ECU for any scan tool (socket://127.0.0.1:7000)
 iaw-bench burst capture.csv                              decodes a logic-analyser capture of the pin 8 ID burst
+iaw-bench capture "<date> capture IAW COM4.txt"           prints what each byte of an OpenIAW raw capture means
 ```
 
 The gate runs every test, an abort, a read timeout and a pulled lead, asks what you saw, and writes Markdown and

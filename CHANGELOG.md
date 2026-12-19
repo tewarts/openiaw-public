@@ -7,6 +7,13 @@ its facts changes, and list it here.
 
 ## Family definition files
 
+### 2026-12-19.1 (early IAW file)
+
+- Early IAW: the overboost command's note says why it reads 95 % at idle and with the engine off. The 16v ROM sets
+  0x7BB3 (95 %) at power-on and holds it, with the regulator cleared, while the throttle is closed (raw 80 or less;
+  it regulates again above raw 88), and 95 % is also its ceiling (`$C0B8`, `$CA27`, `$CBB3`; period 33,333 ticks
+  at `$FC30`). A real 16v read 95 % at idle in a tester's capture.
+
 ### 2026-12-17.3 (both files)
 
 - P8: the ID burst is confirmed in both Evo 2 ROMs (routine `$95CD`): 5000 baud, 1 start, 8 data, 3 stop, not
@@ -92,6 +99,7 @@ P8 test framing (`end_by`, `stopped_status`), and the early IAW's note that faul
 - Raw capture reader: captures are listed with the recordings and open byte by byte with what each byte means, for
   early IAW and KWP2000.
 - VIN decoder window on the Connect screen, with no car needed.
+- `iaw-bench capture <file>` prints what each byte of a raw capture means.
 - Code tidied to the Rust linter's advice: no notes left. Four rules are set aside where following them would be
   wrong, each with a comment saying why. Nothing the program does has changed.
 
