@@ -157,6 +157,11 @@ simulator and saves both maps with the engine's cells outlined.
 `openiaw --snapshot <folder> 0 rom <image.bin>` runs the image on the ROM simulator and saves the screens.
 `openiaw --snapshot <folder> <simulator> simwin` picks the simulator, drives it from the Simulator controls window,
 connects, and checks the window follows a preset and closes when a lead is picked.
+`openiaw --snapshot <folder> <simulator> dashwin` pops the dashboard out into its own window and saves it, by day
+and by night.
+`openiaw --snapshot <folder> <simulator> wideband` runs the simulated wideband beside the simulator, records, saves
+the Connect, Live values, dashboard and measured AFR screens, then adds the recording to the AFR table and exports
+it as .dif.
 `openiaw --snapshot <folder> 0 tools <capture.txt>` saves the VIN decoder with a VIN typed in, and the capture
 window reading the capture.
 `openiaw --snapshot <folder> 0 audit` clicks through every screen in 77 hostile steps (rust/docs/UI_AUDIT.md) and

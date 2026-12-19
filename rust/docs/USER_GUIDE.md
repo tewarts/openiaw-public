@@ -72,14 +72,20 @@ A frame that fails the parity and checksum rule is shown as rejected and never u
   values under the pointer. **Polling…** chooses which values are read: fewer values come round more often; the
   AFR preset is made for mixture tuning.
 - **Dashboard:** the Delta's cluster (throttle, boost, rev counter, volts, injection time, coolant), the warning
-  lamps, red peak markers (the trip knob resets them) and a night mode.
+  lamps, red peak markers (the trip knob resets them) and a night mode. **Own window** moves it to a window of its
+  own, for a second screen: **Keep on top**, and **Full screen** (F11; Escape leaves it). The window opens where it
+  was left.
+- **F1 to F9** open the screens in the tabs' order: F1 Connect, F2 Identification, F3 Live values, F4 Dashboard,
+  F5 Fault memory, F6 Workshop, F7 EPROM, F8 Both ECUs, F9 KWP2000 (the last two when shown). The main window
+  opens where it was left, if that is still on a screen.
 - **Fault memory:** a fault shows only after three matching reads (the factory tester's rule), with its cause and help. The ECU's status bits
   are listed apart from the faults.
 - **Workshop:** the workshop manual's idle set-up and wiring and sensor checks, step by step with the live values
   for each step, and the 35-pin reference for the Delta, the F40 and the IAW 06/08/16/18.
 - **EPROM:** open a chip image (.bin). It names the ECU from its read table, compares the table with the stock
   90K-9B, and shows the injection and ignition maps with their axes; while connected, the cells the engine is in
-  are outlined. It reports what is in the file and judges nothing.
+  are outlined. It reports what is in the file and judges nothing. Below it, the **measured AFR** table (see
+  Wideband lambda).
 - **KWP2000:** the later Marelli ECUs (below).
 - The **?** on every value and test says what it is, what to expect, where each figure comes from, and works the
   latest reading through from the ECU's reply.
@@ -135,6 +141,38 @@ Reprogramming is not offered: the security key it needs is not known.
 earlier versions replay too). Tests and gaps are written as events. The Connect screen lists
 the recordings; a replay drives every screen as if live, with pause, 0.25x-16x, and a timeline to click or drag,
 marked at each event. Space pauses, Left and Right step (Shift for 10 s). Nothing is sent during a replay.
+
+**Export .dif** beside a recording writes it as a DIF table: the time and every value, one row per reading. DIF
+is the table format Innovate's LogWorks exports, and Excel and LibreOffice open it.
+
+## Wideband lambda
+
+A wideband controller on its own serial lead can be read beside the ECU (or alone). On the Connect screen, under
+**Wideband lambda**, pick the controller and its lead and press **Start the wideband**:
+
+| Controller | Speed | What OpenIAW reads |
+| --- | --- | --- |
+| Innovate LC-1, LC-2, LM-2, MTX-L (MTS serial out) | 19200 | lambda, and warm-up, free-air, calibration and error states |
+| AEM UEGO gauge, X-Series | 9600 | the number the gauge shows: set it to AFR (petrol) or lambda |
+| PLX SM-AFR (iMFD) | 19200 | the first wideband on the chain; PLX sends 3.3 V logic |
+| Zeitronix Zt-2, Zt-3 | 9600 | the AFR byte; its scale (byte / 10) is not published by Zeitronix, so check it against the gauge |
+| Simulated controller | | a mixture that wanders, to try it out |
+
+The 14Point7 Spartan 3 sends its live reading on CAN, not on its serial lead, so it cannot be read this way.
+
+The reading shows by the button, as **Wideband AFR** and **Wideband lambda** tiles on the Live values (with the
+sensor's state while it warms up) and under the dashboard. AFR is shown for petrol, 14.7 x lambda, whatever the
+controller's own display is set to. A recording started while the wideband runs has `wideband_afr` and
+`wideband_lambda` columns, and its header names the controller. The wideband needs its own lead: it cannot share
+the ECU's.
+
+**Measured AFR by map cell** (EPROM screen) gathers wideband readings by engine speed and manifold pressure: while
+the wideband and the ECU are both connected every reading goes into the cell the engine is in (outlined), and
+**Add a recording or wideband log** adds an OpenIAW recording made with the wideband, or a CSV log from another
+program with engine speed, pressure or boost, and AFR or lambda columns (Zeitronix's and Innovate's software, or a
+spreadsheet). The pressure's unit is taken from its column name (mbar, kPa, bar, psi, mmHg, inHg); boost is taken
+as above 1013 mbar. With an EPROM image open the cells are its injection map's own; with none, a plain grid. Each
+cell shows the mean AFR, darker the richer; a cell with fewer than 5 readings is in brackets.
 
 ## Raw capture
 

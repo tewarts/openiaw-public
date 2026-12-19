@@ -143,6 +143,19 @@ pub fn latency_from_reg(text: &str, port: &str) -> Option<u32> {
     found
 }
 
+/// Replies slower than this on average, with the engine stopped, mean the lead's latency timer is not 1 ms. An ECU
+/// answers within about 5 ms with the engine stopped; with it running it answers later by itself (a real 16v: 17-29 ms
+/// on a lead set to 1 ms), so the rule holds only while the engine is stopped.
+pub const SLOW_LEAD_MS: f64 = 10.0;
+
+/// Whether a session's lead is slow: enough exchanges to judge, the engine stopped, replies slower than SLOW_LEAD_MS.
+pub fn slow_lead(mean_ms: Option<f64>, exchanges: u64, rpm: Option<f64>) -> bool {
+    exchanges >= 50 && rpm.is_some_and(|r| r < 50.0) && mean_ms.is_some_and(|m| m > SLOW_LEAD_MS)
+}
+
+/// What to tell the user about a slow lead.
+pub const SLOW_LEAD_TEXT: &str = "Slow lead: replies take more than 10 ms with the engine stopped, so its latency timer is not 1 ms. Every read takes about twice as long and engine-speed readings are missed. Set it to 1 ms: Device Manager > Ports (COM & LPT) > the lead > Properties > Port Settings > Advanced > Latency Timer, then reconnect.";
+
 /// The check's lines about the chip behind the port and, for an FTDI lead, its latency timer.
 pub fn chip_lines(chip: crate::link::Chip, latency_ms: Option<u32>) -> Vec<Line> {
     use crate::link::Chip;
@@ -237,5 +250,14 @@ mod tests {
         assert_eq!(chip_lines(Chip::Ftdi, Some(1))[1].0, Level::Pass);
         assert_eq!(chip_lines(Chip::OtherUsb(0x1A86), None)[0].0, Level::Warn);
         assert_eq!(chip_lines(Chip::Bluetooth, None)[0].0, Level::Fail);
+    }
+
+    #[test]
+    fn a_slow_lead_is_judged_only_with_the_engine_stopped() {
+        assert!(slow_lead(Some(16.0), 200, Some(0.0)));
+        assert!(!slow_lead(Some(5.0), 200, Some(0.0)), "a lead set to 1 ms");
+        assert!(!slow_lead(Some(22.0), 200, Some(1060.0)), "a running engine answers late by itself");
+        assert!(!slow_lead(Some(16.0), 10, Some(0.0)), "too few exchanges to judge");
+        assert!(!slow_lead(Some(16.0), 200, None), "no engine speed: cannot tell");
     }
 }

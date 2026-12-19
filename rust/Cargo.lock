@@ -3189,6 +3189,7 @@ dependencies = [
  "serde_json",
  "slint",
  "slint-build",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

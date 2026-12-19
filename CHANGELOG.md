@@ -99,6 +99,21 @@ P8 test framing (`end_by`, `stopped_status`), and the early IAW's note that faul
 - Raw capture reader: captures are listed with the recordings and open byte by byte with what each byte means, for
   early IAW and KWP2000.
 - VIN decoder window on the Connect screen, with no car needed.
+- Dashboard in its own window (**Own window** under the cluster), for a second screen or a laptop on the passenger
+  seat: keep on top, full screen with F11, night mode shared with the main window.
+- F1 to F9 open the screens in the tabs' order (F1 Connect ... F9 KWP2000).
+- A warning while connected when the lead answers slowly (more than 10 ms a reply, judged with the engine stopped
+  only: a running ECU answers more slowly by itself).
+- The main window and the dashboard window open where they were left, if that is still on a screen.
+- **Wideband lambda:** a wideband controller on its own lead, read beside the ECU (Innovate LC-1, LC-2, LM-2 and
+  MTX-L; AEM UEGO gauge and X-Series; PLX SM-AFR; Zeitronix Zt-2 and Zt-3), or a simulated one. Its AFR and lambda
+  show on the Live values and the dashboard and go into recordings. Only published serial formats are read; the
+  Zeitronix scale is not published and is marked so.
+- **Measured AFR by map cell** on the EPROM screen: the live wideband, recordings and other programs' wideband logs
+  (CSV from Zeitronix, Innovate or a spreadsheet) binned on the injection map's own cells, or a plain grid with no
+  image (back from the Python version).
+- **Export .dif** for any recording: the table format LogWorks exports, which spreadsheets open (back from the
+  Python version).
 - `iaw-bench capture <file>` prints what each byte of a raw capture means.
 - Code tidied to the Rust linter's advice: no notes left. Four rules are set aside where following them would be
   wrong, each with a comment saying why. Nothing the program does has changed.

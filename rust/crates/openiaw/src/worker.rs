@@ -234,7 +234,7 @@ fn session_loop(
                 _ => {}
             }
         }
-        let snap = match poller.poll_once(&mut s) {
+        let mut snap = match poller.poll_once(&mut s) {
             Ok(snap) => snap,
             Err(LinkError::Port(e)) => {
                 let why = format!("The lead stopped working (unplugged, or the adapter reset?): {e}. Plug it back in and press Connect.");
@@ -246,6 +246,7 @@ fn session_loop(
                 return Err(e.to_string());
             }
         };
+        crate::wideband::merge(&mut snap, s.link.clock().now());
         if let Some(r) = &mut recorder {
             match r.row(&s, &snap) {
                 Ok(true) => post(Event::LogStatus { recording: true, path: r.path.display().to_string(), rows: r.rows(), error: None }),

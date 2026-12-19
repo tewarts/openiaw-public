@@ -97,6 +97,12 @@ export component EpromScreen inherits ScrollView {
     in property <string> error;
     callback open();
     callback pick-map(int);
+    in property <string> afr-title;
+    in property <string> afr-text;
+    in property <[string]> afr-rpm;
+    in property <[MapRow]> afr-rows;
+    callback afr-add-file();
+    callback afr-clear();
 
     VerticalLayout {
         padding: Sizes.space-xl;
@@ -130,6 +136,44 @@ export component EpromScreen inherits ScrollView {
             text: "No image loaded. An image is a .bin file of 8, 16, 32 or 64 KB, read from the chip with an EPROM reader.";
             wrap: word-wrap;
             color: Palette.grey;
+        }
+        // ---- the measured AFR, by map cell
+        VerticalLayout {
+            spacing: Sizes.space-s;
+            alignment: start;
+            padding-bottom: Sizes.space-m;
+            Text {
+                text: root.afr-title;
+                font-family: Fonts.condensed;
+                font-weight: 600;
+                font-size: Sizes.section-heading;
+                color: Palette.ink;
+            }
+            Text {
+                text: root.afr-text;
+                wrap: word-wrap;
+                color: Palette.grey;
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-s;
+                alignment: start;
+                Btn {
+                    text: "Add a recording or wideband log (.csv)";
+                    clicked => {
+                        root.afr-add-file();
+                    }
+                }
+                Btn {
+                    text: "Clear";
+                    clicked => {
+                        root.afr-clear();
+                    }
+                }
+            }
+            if root.afr-rows.length > 0: MapGrid {
+                rpm: root.afr-rpm;
+                rows: root.afr-rows;
+            }
         }
         if root.file != "": VerticalLayout {
             spacing: Sizes.space-xl;

@@ -5,6 +5,7 @@ use iaw_core::idframe::hex_bytes;
 use iaw_core::logfile::{LogValue, LogWriter};
 use iaw_core::poller::Snapshot;
 use iaw_core::session::{Session, State};
+use iaw_core::wideband;
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::BufWriter;
@@ -107,10 +108,20 @@ impl Recorder {
         let (file, path) = opened.ok_or_else(|| format!("Could not write {}: {why}", path.display()))?;
         let path = path.as_path();
         let reads = s.available_reads();
-        let units: BTreeMap<String, String> = reads.iter().map(|(n, r)| (n.clone(), r.unit.clone())).collect();
+        let mut units: BTreeMap<String, String> = reads.iter().map(|(n, r)| (n.clone(), r.unit.clone())).collect();
+        let mut names: Vec<String> = reads.keys().cloned().collect();
+        let mut header = [identity(s), extra.to_vec()].concat();
+        // the wideband lead, when it is read: its columns, and what it is
+        if crate::wideband::running() {
+            for (name, unit) in [(wideband::AFR_READ, "AFR"), (wideband::LAMBDA_READ, "lambda")] {
+                names.push(name.to_string());
+                units.insert(name.to_string(), unit.to_string());
+            }
+            header.push(("wideband".to_string(), format!("{} (AFR = {} x lambda)", crate::wideband::label(), wideband::STOICH_PETROL)));
+        }
         let started = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
         // a column for every read the ECU has, polled now or not
-        let writer = LogWriter::new(BufWriter::new(file), &started, &[identity(s), extra.to_vec()].concat(), reads.keys().cloned().collect(), &units)
+        let writer = LogWriter::new(BufWriter::new(file), &started, &header, names, &units)
             .map_err(|e| format!("Could not write {}: {e}", path.display()))?;
         let mut r = Recorder { writer, path: path.to_path_buf(), t0: s.link.clock().now(), gap_since: None };
         r.event(s, "log started");

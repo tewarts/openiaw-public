@@ -24,5 +24,9 @@ rfd = { version = "0.15", default-features = false }
 # Copy the summary (the wiring check) to the clipboard
 arboard = { version = "3", default-features = false }
 
+# a remembered window position is used only if it is still on a screen
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Gdi"] }
+
 [build-dependencies]
 slint-build = "1.19.1"

@@ -17,6 +17,8 @@ export component RecordingsList inherits VerticalLayout {
     in property <string> folder;
     in property <bool> enabled;
     callback replay(string);
+    // writes the recording as a .dif table (the format LogWorks exports)
+    callback export-dif(string);
     callback open-other();
     callback open-folder();
     spacing: Sizes.space-s;
@@ -47,6 +49,13 @@ export component RecordingsList inherits VerticalLayout {
                     font-size: Sizes.caption;
                     color: Palette.grey;
                     overflow: elide;
+                }
+            }
+            if !r.capture: Btn {
+                text: "Export .dif";
+                key: r.path + " dif";
+                clicked => {
+                    root.export-dif(r.path);
                 }
             }
             Btn {

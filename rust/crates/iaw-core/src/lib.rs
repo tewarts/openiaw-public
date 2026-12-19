@@ -22,3 +22,4 @@ pub mod sanity;
 pub mod scheduler;
 pub mod session;
 pub mod vin;
+pub mod wideband;

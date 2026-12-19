@@ -499,6 +499,7 @@ pub fn disconnected(w: &MainWindow, error: Option<String>) {
     let app = w.global::<App>();
     // nothing from the last ECU stays on screen as if current
     app.set_sim_controls(false);
+    app.set_lead_warning("".into());
     crate::simwin::sync(&app);
     app.set_rom_controls(false);
     app.set_identity(facts_model(Vec::new()));
@@ -568,6 +569,14 @@ fn show_snapshot(app: &App, snap: &Snapshot, family_id: &str, _features: &[Strin
             .into(),
         );
         }
+        let rpm = snap.values.get("rpm").filter(|r| !r.stale).map(|r| r.value);
+        let slow = !app.get_simulated() && !app.get_replaying() && iaw_core::leadcheck::slow_lead(snap.mean_latency_ms, snap.exchanges, rpm);
+        if slow {
+            app.set_lead_warning(iaw_core::leadcheck::SLOW_LEAD_TEXT.into());
+        } else if rpm.is_some_and(|r| r < 50.0) && snap.exchanges >= 50 {
+            // judged again with the engine stopped and found fine (a lead changed or reconnected)
+            app.set_lead_warning("".into());
+        }
         let t = snap.time as u64;
         app.set_session_time(format!("{:02}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60).into());
 
@@ -597,6 +606,15 @@ fn show_snapshot(app: &App, snap: &Snapshot, family_id: &str, _features: &[Strin
             _ => None,
         };
         crate::eprom_view::live(app, now);
+        // and the measured AFR table takes each new wideband reading into the cell the engine is in
+        if let (Some((rpm, mbar)), Some(r)) = (now, snap.values.get(iaw_core::wideband::AFR_READ))
+            && rpm > 0.0
+            && !r.stale
+            && !lost
+            && !app.get_replaying()
+        {
+            crate::eprom_view::add_live_afr(app, rpm, mbar, r.value, r.at);
+        }
 
         let faults: Vec<FaultRow> = snap
             .faults
@@ -645,32 +663,38 @@ fn show_tiles(v: &mut View, app: &App, snap: &Snapshot, fam: &Family, frame: Opt
     let names: Vec<String> = tiles::READS
         .iter()
         .map(|r| r.0.to_string())
-        .filter(|n| snap.values.contains_key(n) && fam.data.reads.contains_key(n))
+        .filter(|n| snap.values.contains_key(n) && (fam.data.reads.contains_key(n) || iaw_core::wideband::is_wideband(n)))
         .collect();
     let tile_for = |v: &mut View, name: &str| -> Tile {
-        let spec = &fam.data.reads[name];
+        // the wideband's reads are not the ECU's: they have no spec in the family file
+        let spec = fam.data.reads.get(name);
+        let unit = spec.map_or(if name == iaw_core::wideband::AFR_READ { "AFR" } else { "" }, |s| s.unit.as_str());
         let reading = &snap.values[name];
         let fresh = !reading.stale && !lost;
         let trend = v.trends.entry(name.to_string()).or_insert_with(|| Trend::new(name));
         trend.add(
             reading.at,
-            fresh.then(|| tiles::display_value(reading.value, &spec.unit).0),
+            fresh.then(|| tiles::display_value(reading.value, unit).0),
             snap.time,
         );
         let mut t = Tile {
             name: name.into(),
             title: tiles::label(name).into(),
-            confirmed: spec.confirmed(),
+            confirmed: spec.is_none_or(|s| s.confirmed()),
             trend: trend.path().into(),
             ..Default::default()
         };
         if !fresh {
             t.value = "--".into();
-            t.note = "no fresh reply".into();
+            t.note = match spec {
+                None if !lost => crate::wideband::status_note().unwrap_or_else(|| "no fresh reading from the wideband".into()),
+                _ => "no fresh reply".into(),
+            }
+            .into();
             t.kind = 1;
             return t;
         }
-        let (text, unit) = tiles::display(name, reading.value, &spec.unit);
+        let (text, unit) = tiles::display(name, reading.value, unit);
         t.value = text.into();
         t.unit = unit.into();
         if let Some(volts) = tiles::signal_volts(&fam.id, frame, name, reading.raw) {
@@ -972,6 +996,14 @@ pub fn open_read_help(app: &App, name: &str) {
     let help = crate::reference::reference().read_help.get(name);
     let last = LAST.with(|l| l.borrow().as_ref().map(|(f, fr, _)| (f.clone(), fr.clone())));
     let lines = match &last {
+        _ if iaw_core::wideband::is_wideband(name) => vec![
+            format!(
+                "Not from the ECU: read from the wideband controller on its own lead ({}). Lambda is as the controller sends it; AFR = {} x lambda (petrol), whatever the controller's own display is set to.",
+                if crate::wideband::running() { crate::wideband::label() } else { "not running now".into() },
+                iaw_core::wideband::STOICH_PETROL
+            ),
+            "The formats read, and where each comes from, are in GROUND_TRUTH.md under Wideband controllers.".to_string(),
+        ],
         None => vec!["Connect to see how this ECU's definition file turns the reply into the value.".to_string()],
         Some((family, frame)) => FAMILIES.with(|fs| {
             let Some(fam) = fs.get(family) else { return vec![] };
@@ -990,7 +1022,12 @@ pub fn open_read_help(app: &App, name: &str) {
             }
         }),
     };
-    app.set_help_page(page(&tiles::label(name), help, "How the number is calculated (this ECU's definition file)", lines));
+    let lines_title = if iaw_core::wideband::is_wideband(name) {
+        "Where the number comes from"
+    } else {
+        "How the number is calculated (this ECU's definition file)"
+    };
+    app.set_help_page(page(&tiles::label(name), help, lines_title, lines));
     HELP_READ.with(|h| *h.borrow_mut() = Some(name.to_string()));
     update_read_help(app);
     app.set_help_open(true);

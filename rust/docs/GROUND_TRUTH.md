@@ -125,6 +125,18 @@ Every read, test and per-ECU override, with its formula, status and source, is i
 | Axis scalings | rpm = 1875000 / period; MAP ÷ 893 (16v), ÷ 1441 (8v); ignition ÷ 4 | independent | Prograle XDFs |
 | 16v rev limits | $3A6A | independent | Prograle XDF |
 
+## Wideband controllers
+
+Read on their own lead (`iaw-core/src/wideband.rs`); not ECU facts. AFR on screen is 14.7 x lambda (petrol).
+
+| Controller | Format | Status | Source |
+|---|---|---|---|
+| Innovate (LC-1, LC-2, LM-2, MTX-L) | 19200 8N1; 16-bit words high byte first. Header: bits 15, 13, 9, 7 set, bit 12 data, length in words in bits 8 and 6..0. Lambda channel: function word (bits 14, 9 set; function bits 12..10; AFR multiplier bits 8, 6..0), lambda word (bits 13..8, 6..0). Normal: lambda = (L + 500) / 1000; free air and warm-up: L / 10 % | independent | ohhorob/pyMTS (MTS/Header.py, word/HeaderWord.py, Packet.py), which cites Innovate's Seriallog-2 document; AFR = (L + 500) x AF / 10000 in its code |
+| AEM UEGO gauge, X-Series | 9600 8N1; one ASCII reading per line, CR LF, in the gauge's display mode (AFR or lambda), e.g. `14.7` | maker | AEM 30-0300 instructions (serial output) |
+| PLX SM-AFR (iMFD) | 19200 8N1, 3.3 V. Frame 0x80, then per sensor address high/low, instance, data high/low (6 bits each), then 0x40, every 100 ms. Wideband is address 0; lambda = (raw / 3.75 + 68) / 100 | maker | PLX application note PLXApp018 (2008), with its own byte examples as tests |
+| Zeitronix Zt-2, Zt-3 | 9600 8N1; packets start 0, 1, 2; AFR in the next byte, AFR = byte / 10 | **scale not confirmed** | Arduino forum (2014) and a hobby logger for the header and the byte; the scale is not published by Zeitronix and is marked on screen |
+| 14Point7 Spartan 3 | live reading on CAN only (lambda x 1000, 2 bytes); the serial lead takes commands | maker | Spartan 3 v2 user manual (2025): not read |
+
 ## Reference figures (pins, resistances, voltages)
 
 - **From the workshop manual.** All of these were found in the manual's text: resistances, voltages, pins, and the

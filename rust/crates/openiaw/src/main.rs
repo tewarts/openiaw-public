@@ -2,7 +2,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod capture;
+mod dashwin;
 mod simwin;
+mod winpos;
+mod wideband;
 mod tools;
 mod cluster;
 mod display;
@@ -50,6 +53,9 @@ const FIRST_SERIAL: usize = SIMULATORS.len() + 1;
 
 /// ui_settings.json: the lead or simulator last connected (by its name, so a port that moves is not picked).
 const LAST_LEAD_KEY: &str = "rust_last_lead";
+/// the wideband controller and its lead used last time
+const WB_KIND_KEY: &str = "wideband_kind";
+const WB_PORT_KEY: &str = "wideband_port";
 
 /// The running connection, if any.
 struct Connection {
@@ -59,6 +65,9 @@ struct Connection {
     abort: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
+
+/// Where the main window was (see winpos).
+const MAIN_POS_KEY: &str = "main_window_geometry";
 
 struct State {
     families: Arc<Families>,
@@ -101,7 +110,10 @@ fn show_vin(app: &App, text: &str) {
 fn fill_port_list(app: &App, st: &mut State, scan: Vec<iaw_core::link::PortInfo>) {
     let keep = |index: i32, st: &State| (index.max(0) as usize).checked_sub(FIRST_SERIAL).and_then(|i| st.serial_ports.get(i).cloned());
     let (first, second) = (keep(app.get_port_index(), st), keep(app.get_second_index(), st));
+    let wb = st.serial_ports.get(app.get_wb_port().max(0) as usize).cloned().or_else(|| prefs::get_str(WB_PORT_KEY));
     st.serial_ports = scan.iter().map(|p| p.name.clone()).collect();
+    app.set_wb_ports(strings(scan.iter().map(|p| p.label())));
+    app.set_wb_port(wb.and_then(|n| st.serial_ports.iter().position(|p| *p == n)).map_or(0, |i| i as i32));
     let mut items: Vec<String> = SIMULATORS.iter().map(|(l, _)| l.to_string()).collect();
     items.push(ROM_ENTRY.into());
     items.extend(scan.iter().map(|p| p.label()));
@@ -116,6 +128,39 @@ fn fill_port_list(app: &App, st: &mut State, scan: Vec<iaw_core::link::PortInfo>
     if let Some(i) = place(second, st) {
         app.set_second_index(i);
     }
+}
+
+/// The wideband controller picked: index 0 is the simulated one (None).
+fn wb_kind(index: i32) -> Option<iaw_core::wideband::Kind> {
+    (index > 0).then(|| iaw_core::wideband::Kind::ALL.get(index as usize - 1).copied()).flatten()
+}
+
+/// The wideband's state on the Connect screen.
+fn show_wideband(app: &App) {
+    let (running, latest, text) = wideband::view();
+    app.set_wb_running(running);
+    app.set_wb_reading(wideband::reading_text(latest).into());
+    if running || !text.is_empty() {
+        app.set_wb_text(text.into());
+    } else if app.get_wb_text().starts_with("Reading") {
+        app.set_wb_text("".into());
+    }
+}
+
+/// Writes a recording as a .dif table: the time, then each read's value (with the wideband's), one row per data
+/// row. Returns the rows written.
+fn export_dif(source: &std::path::Path, out: &std::path::Path) -> Result<usize, String> {
+    let file = std::fs::File::open(source).map_err(|e| e.to_string())?;
+    let log = iaw_core::logfile::read_log(std::io::BufReader::new(file)).map_err(|e| e.to_string())?;
+    let mut columns = vec!["time_s".to_string()];
+    columns.extend(log.reads.iter().cloned());
+    let rows: Vec<Vec<Option<f64>>> = log
+        .data_rows()
+        .map(|r| std::iter::once(Some(r.time_s)).chain(log.reads.iter().map(|n| r.values.get(n).map(|v| v.value))).collect())
+        .collect();
+    let title = format!("OpenIAW {}", log.get("variant").unwrap_or(""));
+    prefs::write_atomic(out, &iaw_core::wideband::dif(title.trim(), &columns, &rows)).map_err(|e| e.to_string())?;
+    Ok(rows.len())
 }
 
 /// The lead to start on: the first FTDI lead, else the first other USB adapter.
@@ -234,7 +279,15 @@ fn main() -> Result<(), slint::PlatformError> {
     display::install(&window);
     // the dashboard's needles travel between readings: a step about 60 times a second
     let needle_timer = slint::Timer::default();
-    needle_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(16), display::animate);
+    {
+        let weak = window.as_weak();
+        needle_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(16), move || {
+            display::animate();
+            if let Some(w) = weak.upgrade() {
+                dashwin::sync(&w.global::<App>());
+            }
+        });
+    }
     {
         let weak = window.as_weak();
         app.on_dash_night_changed(move || display::set_night(weak.unwrap().global::<App>().get_dash_night()));
@@ -288,6 +341,76 @@ fn main() -> Result<(), slint::PlatformError> {
         // a first run with a lead plugged in starts on it
         app.set_port_index((i + FIRST_SERIAL) as i32);
     }
+    // ---- the wideband lead
+    app.set_wb_kinds(strings(
+        std::iter::once("Simulated controller, to try it out".to_string())
+            .chain(iaw_core::wideband::Kind::ALL.iter().map(|k| format!("{}, {} baud", k.label(), k.baud()))),
+    ));
+    let wb_caution = |app: &App| {
+        let kind = wb_kind(app.get_wb_kind());
+        app.set_wb_caution(kind.and_then(|k| k.caution()).unwrap_or("").into());
+    };
+    if let Some(code) = prefs::get_str(WB_KIND_KEY) {
+        let i = iaw_core::wideband::Kind::from_code(&code).and_then(|k| iaw_core::wideband::Kind::ALL.iter().position(|x| *x == k));
+        app.set_wb_kind(i.map_or(0, |i| i as i32 + 1));
+    }
+    wb_caution(&app);
+    {
+        let weak = window.as_weak();
+        app.on_wb_kind_changed(move || wb_caution(&weak.unwrap().global::<App>()));
+    }
+    {
+        let weak = window.as_weak();
+        let state = state.clone();
+        app.on_wb_start(move || {
+            let w = weak.unwrap();
+            let app = w.global::<App>();
+            let kind = wb_kind(app.get_wb_kind());
+            let st = state.borrow();
+            let port = match kind {
+                None => None,
+                Some(_) => match st.serial_ports.get(app.get_wb_port().max(0) as usize) {
+                    None => {
+                        app.set_wb_text("No serial port to read the wideband on: plug in its lead, then press Refresh by the ECU's lead.".into());
+                        return;
+                    }
+                    Some(p) => {
+                        let ecu = (app.get_port_index().max(0) as usize).checked_sub(FIRST_SERIAL).and_then(|i| st.serial_ports.get(i));
+                        let typed = app.get_other_port().trim().to_string();
+                        if (typed.is_empty() && ecu == Some(p)) || typed.eq_ignore_ascii_case(p) {
+                            app.set_wb_text(format!("{p} is the ECU's lead: the wideband needs a lead of its own.").into());
+                            return;
+                        }
+                        Some(p.clone())
+                    }
+                },
+            };
+            prefs::put(WB_KIND_KEY, serde_json::Value::String(kind.map_or("simulated", |k| k.code()).into()));
+            if let Some(p) = &port {
+                prefs::put(WB_PORT_KEY, serde_json::Value::String(p.clone()));
+            }
+            wideband::start(kind, port);
+            show_wideband(&app);
+        });
+    }
+    {
+        let weak = window.as_weak();
+        app.on_wb_stop(move || {
+            wideband::stop();
+            show_wideband(&weak.unwrap().global::<App>());
+        });
+    }
+    // the reading on the Connect screen, four times a second
+    let wb_timer = slint::Timer::default();
+    {
+        let weak = window.as_weak();
+        wb_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(250), move || {
+            if let Some(w) = weak.upgrade() {
+                show_wideband(&w.global::<App>());
+            }
+        });
+    }
+
     // a lead plugged in or pulled out while nothing is connected is seen within two seconds
     let detect_timer = slint::Timer::default();
     {
@@ -778,6 +901,50 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         });
     }
+    eprom_view::init_afr(&app);
+    {
+        let weak = window.as_weak();
+        app.on_afr_add_file(move || {
+            let picked = rfd::FileDialog::new()
+                .set_title("Add a recording or a wideband log")
+                .add_filter("Recording or wideband log", &["csv", "txt"])
+                .add_filter("Any file", &["*"])
+                .set_directory(recorder::folder())
+                .pick_file();
+            if let Some(p) = picked {
+                let w = weak.unwrap();
+                let app = w.global::<App>();
+                let said = eprom_view::add_file(&app, &p);
+                app.set_afr_text(format!("{said}\n\n{}", app.get_afr_text()).into());
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        app.on_afr_clear(move || eprom_view::clear_afr(&weak.unwrap().global::<App>()));
+    }
+    {
+        let weak = window.as_weak();
+        app.on_export_dif(move |path| {
+            let w = weak.unwrap();
+            let app = w.global::<App>();
+            let source = std::path::PathBuf::from(path.as_str());
+            let suggested = source.with_extension("dif");
+            let picked = rfd::FileDialog::new()
+                .set_title("Export the recording as a .dif table")
+                .add_filter("DIF table (LogWorks, spreadsheets)", &["dif"])
+                .set_directory(suggested.parent().unwrap_or(&recorder::folder()))
+                .set_file_name(suggested.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())
+                .save_file();
+            if let Some(out) = picked {
+                let said = match export_dif(&source, &out) {
+                    Ok(n) => format!("Exported {n} rows to {}.", out.display()),
+                    Err(e) => format!("Could not export {}: {e}", source.display()),
+                };
+                app.set_connect_message(said.into());
+            }
+        });
+    }
     {
         let weak = window.as_weak();
         app.on_eprom_pick_map(move |i| eprom_view::pick(&weak.unwrap().global::<App>(), i.max(0) as usize));
@@ -1018,6 +1185,8 @@ fn main() -> Result<(), slint::PlatformError> {
             Some(b) if b == "both" => snapshot::schedule_both(&window, dir, sim),
             Some(b) if b == "audit" => snapshot::schedule_audit(&window, dir, sim),
             Some(b) if b == "simwin" => snapshot::schedule_simwin(&window, dir, sim),
+            Some(t) if t == "dashwin" => snapshot::schedule_dashwin(&window, dir, sim),
+            Some(t) if t == "wideband" => snapshot::schedule_wideband(&window, dir, sim),
             Some(t) if t == "tools" => snapshot::schedule_tools(&window, dir, std::path::PathBuf::from(args.next().unwrap_or_default())),
             Some(r) if r == "rom" => snapshot::schedule_rom(&window, dir, std::path::PathBuf::from(args.next().unwrap_or_default())),
             Some(e) if e == "eprom" => {
@@ -1029,6 +1198,16 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     }
     simwin::install(&window)?;
+    dashwin::install(&window)?;
+    app.on_dash_pop_out({
+        let weak = window.as_weak();
+        move || {
+            if let Some(w) = weak.upgrade() {
+                dashwin::open(&w.global::<App>());
+            }
+        }
+    });
+    winpos::restore(window.window(), MAIN_POS_KEY);
     {
         let weak = window.as_weak();
         let pick = move || {
@@ -1059,9 +1238,15 @@ fn main() -> Result<(), slint::PlatformError> {
     app.on_vin_window_open(|| {
         let _ = tools::open_vin();
     });
-    window.window().on_close_requested(|| {
+    let main_weak = window.as_weak();
+    window.window().on_close_requested(move || {
+        if let Some(w) = main_weak.upgrade() {
+            winpos::save(w.window(), MAIN_POS_KEY);
+        }
+        dashwin::close();
         simwin::hide();
         tools::hide_all();
+        wideband::stop();
         slint::CloseRequestResponse::HideWindow
     });
     let result = window.run();

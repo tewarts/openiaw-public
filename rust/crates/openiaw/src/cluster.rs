@@ -579,6 +579,14 @@ pub fn dash_state(snap: &Snapshot, family: &Family, boost_ref: &mut BoostReferen
         },
     ));
     strip.push(("MAP".to_string(), manifold.map_or("--".into(), |m| format!("{m:.0} mbar"))));
+    // the wideband lead's reading, when one is read (or was, in a replay)
+    if snap.values.contains_key(iaw_core::wideband::AFR_READ) {
+        let afr = snap.values.get(iaw_core::wideband::AFR_READ).filter(|r| !r.stale && !lost);
+        strip.push((
+            "Wideband".to_string(),
+            afr.map_or("--".into(), |r| format!("{:.1} AFR (lambda {:.2})", r.value, r.value / iaw_core::wideband::STOICH_PETROL)),
+        ));
+    }
     for name in ["advance", "air_temp", "vae", "lambda_correction", "lambda_factor", "overboost_command"] {
         if !snap.values.contains_key(name) {
             continue;

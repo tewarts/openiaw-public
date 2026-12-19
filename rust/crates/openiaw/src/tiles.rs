@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 pub const MMHG_TO_MBAR: f64 = 1.33322;
 
 /// read -> (label, group, decimals). Reads not listed (fault registers, status, raw registers) get no tile.
-pub const READS: [(&str, &str, &str, usize); 17] = [
+pub const READS: [(&str, &str, &str, usize); 19] = [
     ("rpm", "Engine speed", "Engine", 0),
     ("map", "Manifold pressure", "Engine", 0),
     ("map_3bar", "Manifold pressure (3 bar sensor)", "Engine", 0),
@@ -22,6 +22,9 @@ pub const READS: [(&str, &str, &str, usize); 17] = [
     ("lambda_correction", "Lambda correction", "Mixture", 0),
     ("lambda_factor", "Lambda factor", "Mixture", 3),
     ("lambda_closed_loop", "Lambda loop", "Mixture", 0),
+    // from the wideband lead, not the ECU (wideband.rs)
+    ("wideband_afr", "Wideband AFR", "Mixture", 1),
+    ("wideband_lambda", "Wideband lambda", "Mixture", 2),
     ("coolant_temp", "Coolant", "Temperatures and electrical", 1),
     ("air_temp", "Air", "Temperatures and electrical", 1),
     ("battery", "Battery", "Temperatures and electrical", 1),
@@ -106,6 +109,8 @@ pub fn usual_range(read: &str) -> Option<(f64, f64)> {
         "battery" => (8.0, 16.0),
         "co_trim" => (-128.0, 127.0),
         "lambda_factor" => (0.7, 1.3),
+        "wideband_afr" => (10.0, 20.0),
+        "wideband_lambda" => (0.68, 1.36),
         _ => return None,
     })
 }

@@ -251,16 +251,54 @@ export component DashScreen inherits VerticalLayout {
     in property <string> throttle-text;
     in property <bool> connected;
     in-out property <bool> night;
+    // shown in its own window (no heading; keep on top and full screen instead of "Own window")
+    in property <bool> popout;
+    in-out property <bool> on-top;
     callback night-changed();
     callback reset-peaks();
+    callback pop-out();
+    callback on-top-changed();
+    callback full-screen();
     property <string> tip;
 
-    padding: Sizes.space-xl;
+    padding: root.popout ? Sizes.space-m : Sizes.space-xl;
     spacing: Sizes.space-m;
-    SectionHeading {
+    if !root.popout: SectionHeading {
         vertical-stretch: 0;
         title: "Dashboard";
         caption: "The Delta's cluster, driven by the ECU's own readings. A needle with no fresh reply drops to its stop in grey, and a lamp this ECU cannot drive stays dark. Point at a lamp to see what it means; the trip knob resets the red peak markers.";
+    }
+    // in its own window, the options sit above the cluster so the readings keep the whole width below it
+    if root.popout: HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: Sizes.space-xl;
+        alignment: end;
+        VerticalLayout {
+            alignment: center;
+            CheckBox {
+                text: "Night";
+                checked <=> root.night;
+                toggled => {
+                    root.night-changed();
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            CheckBox {
+                text: "Keep on top";
+                checked <=> root.on-top;
+                toggled => {
+                    root.on-top-changed();
+                }
+            }
+        }
+        Btn {
+            text: "Full screen (F11)";
+            clicked => {
+                root.full-screen();
+            }
+        }
     }
     Cluster {
         vertical-stretch: 1;
@@ -309,7 +347,7 @@ export component DashScreen inherits VerticalLayout {
         Rectangle {
             horizontal-stretch: 1;
         }
-        VerticalLayout {
+        if !root.popout: VerticalLayout {
             alignment: center;
             CheckBox {
                 text: "Night";
@@ -317,6 +355,84 @@ export component DashScreen inherits VerticalLayout {
                 toggled => {
                     root.night-changed();
                 }
+            }
+        }
+        if !root.popout: VerticalLayout {
+            alignment: center;
+            Btn {
+                text: "Own window";
+                clicked => {
+                    root.pop-out();
+                }
+            }
+        }
+    }
+}
+
+// The dashboard in a window of its own, for a second screen: the same cluster, fed the same readings.
+export component DashWindow inherits Window {
+    title: "OpenIAW: dashboard";
+    default-font-family: Fonts.sans;
+    default-font-size: Sizes.body;
+    background: Palette.paper;
+    preferred-width: 1100px;
+    preferred-height: 520px;
+    min-width: 600px;
+    min-height: 320px;
+    always-on-top: root.on-top;
+    in property <[DashShape]> shapes;
+    in property <[DashLabel]> labels;
+    in property <[DashNeedle]> needles;
+    in property <[DashLamp]> lamps;
+    in property <[DashPeak]> peaks;
+    in property <[DashReading]> readings;
+    in property <string> clock;
+    in property <string> throttle-text;
+    in property <bool> connected;
+    in-out property <bool> night;
+    in-out property <bool> on-top;
+    callback night-changed();
+    callback reset-peaks();
+    callback on-top-changed();
+    FocusScope {
+        init => {
+            self.focus();
+        }
+        key-pressed(event) => {
+            if event.text == Key.F11 {
+                root.full-screen = !root.full-screen;
+                return accept;
+            }
+            if event.text == Key.Escape && root.full-screen {
+                root.full-screen = false;
+                return accept;
+            }
+            reject
+        }
+        DashScreen {
+            popout: true;
+            shapes: root.shapes;
+            labels: root.labels;
+            needles: root.needles;
+            lamps: root.lamps;
+            peaks: root.peaks;
+            readings: root.readings;
+            clock: root.clock;
+            throttle-text: root.throttle-text;
+            connected: root.connected;
+            night <=> root.night;
+            on-top <=> root.on-top;
+            night-changed => {
+                root.night-changed();
+            }
+            reset-peaks => {
+                root.reset-peaks();
+            }
+            on-top-changed => {
+                root.on-top-changed();
+            }
+            full-screen => {
+                root.full-screen = !root.full-screen;
             }
         }
     }

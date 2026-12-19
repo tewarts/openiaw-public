@@ -502,6 +502,144 @@ pub fn schedule_tools(w: &MainWindow, dir: PathBuf, capture: PathBuf) {
     std::mem::forget(timer);
 }
 
+/// `openiaw --snapshot <folder> <sim> dashwin`: connects, opens the dashboard in its own window, and saves it with the
+/// engine running; F4 and F2 move the main window between screens.
+pub fn schedule_dashwin(w: &MainWindow, dir: PathBuf, sim: i32) {
+    let weak = w.as_weak();
+    let step = Rc::new(std::cell::Cell::new(0u32));
+    let timer = Rc::new(Timer::default());
+    let t2 = timer.clone();
+    timer.start(TimerMode::Repeated, Duration::from_millis(500), move || {
+        let Some(w) = weak.upgrade() else { return };
+        let app = w.global::<App>();
+        let n = step.get();
+        step.set(n + 1);
+        match n {
+            1 => {
+                app.set_port_index(sim);
+                app.invoke_connect();
+            }
+            6 => {
+                app.invoke_sim_preset(2);
+                app.set_screen(4);
+                app.invoke_dash_pop_out();
+            }
+            10 => {
+                let Some(d) = crate::dashwin::window() else { return };
+                println!("snapshot: dash window shown {}, needles {}, readings {}", d.window().is_visible(), d.get_needles().row_count(), d.get_readings().row_count());
+                save_window(d.window(), &dir, "dash-window.png");
+                d.set_night(true);
+                d.invoke_night_changed();
+                println!("snapshot: night from the window -> main {}", app.get_dash_night());
+            }
+            11 => {
+                if let Some(d) = crate::dashwin::window() {
+                    save_window(d.window(), &dir, "dash-window-night.png");
+                }
+                t2.stop();
+                let _ = slint::quit_event_loop();
+            }
+            _ => {}
+        }
+    });
+    std::mem::forget(timer);
+}
+
+/// `openiaw --snapshot <folder> <sim> wideband`: the simulated wideband beside a simulated ECU, recorded; the
+/// Connect screen, the Live values, the dashboard and the measured AFR table, then the recording added to the
+/// table again and exported as .dif.
+pub fn schedule_wideband(w: &MainWindow, dir: PathBuf, sim: i32) {
+    // SAFETY: set before any other thread reads the environment
+    unsafe { std::env::set_var("OPENIAW_RECORDINGS", &dir) };
+    let weak = w.as_weak();
+    let step = Rc::new(std::cell::Cell::new(0u32));
+    let timer = Rc::new(Timer::default());
+    let t2 = timer.clone();
+    timer.start(TimerMode::Repeated, Duration::from_millis(500), move || {
+        let Some(w) = weak.upgrade() else { return };
+        let app = w.global::<App>();
+        let n = step.get();
+        step.set(n + 1);
+        match n {
+            1 => {
+                app.set_wb_kind(0);
+                app.invoke_wb_start();
+                app.set_port_index(sim);
+                app.set_sim_rpm(2400.0);
+                app.invoke_sim_changed();
+                app.invoke_connect();
+            }
+            3 => {
+                println!("snapshot: wideband warming: running {} reading '{}' text '{}'", app.get_wb_running(), app.get_wb_reading(), app.get_wb_text());
+            }
+            9 => {
+                println!("snapshot: wideband ready: reading '{}'", app.get_wb_reading());
+                app.invoke_record();
+            }
+            10 => {
+                app.set_screen(0);
+                save(&w, &dir, "wb-connect.png");
+            }
+            12 => {
+                app.set_sim_rpm(4800.0);
+                app.set_sim_throttle(70.0);
+                app.invoke_sim_changed();
+            }
+            16 => {
+                app.set_screen(2);
+                let groups = app.get_tile_groups();
+                for g in groups.iter() {
+                    let tiles: Vec<String> = g.tiles.iter().filter(|t| t.name.starts_with("wideband")).map(|t| format!("{}={} {} [{}]", t.name, t.value, t.unit, t.note)).collect();
+                    if !tiles.is_empty() {
+                        println!("snapshot: live tiles in {}: {}", g.title, tiles.join(", "));
+                    }
+                }
+                save(&w, &dir, "wb-live.png");
+            }
+            17 => {
+                app.set_screen(4);
+                let r: Vec<String> = app.get_dash_readings().iter().map(|r| format!("{}: {}", r.label, r.value)).collect();
+                println!("snapshot: dash readings: {}", r.join("; "));
+                save(&w, &dir, "wb-dash.png");
+            }
+            18 => {
+                app.set_screen(6);
+                println!("snapshot: {}", app.get_afr_title());
+                save(&w, &dir, "wb-afr-live.png");
+            }
+            19 => app.invoke_record(),
+            20 => app.invoke_disconnect(),
+            21 => {
+                let rec = app.get_recordings().iter().find(|r| !r.capture);
+                let Some(rec) = rec else {
+                    println!("snapshot: no recording made");
+                    return;
+                };
+                let path = PathBuf::from(rec.path.as_str());
+                let text = std::fs::read_to_string(&path).unwrap_or_default();
+                let header = text.lines().find(|l| l.starts_with("time_s")).unwrap_or("");
+                println!("snapshot: recording has wideband columns {}, header line '{}'", header.contains("wideband_afr"), text.lines().find(|l| l.starts_with("# wideband")).unwrap_or(""));
+                crate::eprom_view::clear_afr(&app);
+                println!("snapshot: add the recording: {}", crate::eprom_view::add_file(&app, &path));
+                println!("snapshot: {}", app.get_afr_title());
+                let out = dir.join("wb-export.dif");
+                match crate::export_dif(&path, &out) {
+                    Ok(rows) => println!("snapshot: dif rows {rows}, starts {:?}", std::fs::read_to_string(&out).unwrap_or_default().lines().take(5).collect::<Vec<_>>()),
+                    Err(e) => println!("snapshot: dif failed: {e}"),
+                }
+                save(&w, &dir, "wb-afr-recording.png");
+            }
+            22 => {
+                crate::wideband::stop();
+                t2.stop();
+                let _ = slint::quit_event_loop();
+            }
+            _ => {}
+        }
+    });
+    std::mem::forget(timer);
+}
+
 /// The first entry after the simulators and the ROM simulator.
 const FIRST_SERIAL_FOR_SNAPSHOT: i32 = 4;
 

@@ -20,8 +20,9 @@ export struct RomAdc {
     label: string,
     raw: float,
 }
-import { DashShape, DashLabel, DashNeedle, DashLamp, DashPeak, DashReading, DashScreen } from "dash.slint";
+import { DashShape, DashLabel, DashNeedle, DashLamp, DashPeak, DashReading, DashScreen, DashWindow } from "dash.slint";
 
+export { DashWindow }
 export { ScopeLane, ScopeTrace, PollRow, F40Check, KwpRow, KwpFault, KwpFact, KwpTestRow, StepLine, CheckLine2, LiveLine, MeasureLine, SummaryLine, PinLine, TargetBar, HelpExpect, HelpPage, BankRow, MapCell, MapRow, TableLine, RecordingRow, TestCard, Check, Confirm, Tile, TileGroup, DashShape, DashLabel, DashNeedle, DashLamp, DashPeak, DashReading }
 
 export struct FaultRow {
@@ -73,9 +74,12 @@ export global App {
     in property <bool> sim-controls;
     // a bench simulator is picked in the list (connected or not)
     in property <bool> sim-picked;
+    // a real lead that answers slowly with the engine stopped: its latency timer is not 1 ms
+    in property <string> lead-warning;
     callback sim-window-open();
     callback port-picked();
     callback vin-window-open();
+    callback dash-pop-out();
     // ---- the ROM simulator (src/rom_sim.rs)
     in property <int> rom-index;
     in-out property <string> rom-path;
@@ -223,6 +227,21 @@ export global App {
     in property <string> lead-check-text;
     callback check-lead();
 
+    // ---- the wideband lead: a lambda controller read on its own serial lead
+    in property <[string]> wb-kinds;
+    in-out property <int> wb-kind;
+    in property <[string]> wb-ports;
+    in-out property <int> wb-port;
+    in property <bool> wb-running;
+    // the latest reading ("14.7 AFR   lambda 1.00"), what the lead is doing, and what to know about the controller
+    in property <string> wb-reading;
+    in property <string> wb-text;
+    in property <string> wb-caution;
+    callback wb-start();
+    callback wb-stop();
+    callback wb-kind-changed();
+    callback export-dif(string);
+
     // ---- a second ECU (twin-ECU cars), read only
     in-out property <int> second-index;
     // 0 none, 1 listening, 2 identified, 3 not identified
@@ -285,6 +304,13 @@ export global App {
     in property <string> eprom-live-text;
     callback eprom-open();
     callback eprom-pick-map(int);
+    // the measured AFR table
+    in property <string> afr-title;
+    in property <string> afr-text;
+    in property <[string]> afr-rpm;
+    in property <[MapRow]> afr-rows;
+    callback afr-add-file();
+    callback afr-clear();
 
     // ---- Recording and replay
     in property <bool> recording;
@@ -583,11 +609,73 @@ component ConnectScreen inherits ScrollView {
             replay(path) => {
                 App.replay(path);
             }
+            export-dif(path) => {
+                App.export-dif(path);
+            }
             open-other => {
                 App.open-recording();
             }
             open-folder => {
                 App.open-recordings-folder();
+            }
+        }
+        if !App.replaying: VerticalLayout {
+            spacing: Sizes.space-s;
+            padding-top: Sizes.space-m;
+            SectionHeading {
+                title: "Wideband lambda (optional)";
+                caption: "A wideband controller on its own lead, read beside the ECU, with or without the ECU connected. Its AFR shows on the Live values and the dashboard, goes into recordings started while it runs, and fills the measured AFR table on the EPROM screen.";
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-m;
+                alignment: start;
+                ComboBox {
+                    width: 330px;
+                    min-height: Sizes.target-min;
+                    model: App.wb-kinds;
+                    current-index <=> App.wb-kind;
+                    enabled: !App.wb-running;
+                    selected => {
+                        App.wb-kind-changed();
+                    }
+                }
+                if App.wb-kind != 0: ComboBox {
+                    width: 300px;
+                    min-height: Sizes.target-min;
+                    model: App.wb-ports;
+                    current-index <=> App.wb-port;
+                    enabled: !App.wb-running;
+                }
+                Btn {
+                    text: App.wb-running ? "Stop the wideband" : "Start the wideband";
+                    primary: false;
+                    clicked => {
+                        if App.wb-running {
+                            App.wb-stop();
+                        } else {
+                            App.wb-start();
+                        }
+                    }
+                }
+                if App.wb-reading != "": Text {
+                    text: App.wb-reading;
+                    font-family: Fonts.condensed;
+                    font-weight: 700;
+                    font-size: Sizes.section-heading;
+                    vertical-alignment: center;
+                    color: Palette.ink;
+                }
+            }
+            if App.wb-text != "": Text {
+                text: App.wb-text;
+                wrap: word-wrap;
+                color: Palette.ink;
+            }
+            if App.wb-caution != "": Text {
+                text: App.wb-caution;
+                wrap: word-wrap;
+                font-size: Sizes.caption;
+                color: Palette.grey;
             }
         }
         if !App.replaying: VerticalLayout {
@@ -1135,6 +1223,16 @@ export component MainWindow inherits Window {
             self.focus();
         }
         key-pressed(event) => {
+            // F1-F9 open the screens in the tabs' order, as in the former Python version
+            if event.text == Key.F1 { App.goto(0); return accept; }
+            if event.text == Key.F2 { App.goto(1); return accept; }
+            if event.text == Key.F3 { App.goto(2); return accept; }
+            if event.text == Key.F4 { App.goto(4); return accept; }
+            if event.text == Key.F5 { App.goto(3); return accept; }
+            if event.text == Key.F6 { App.goto(8); return accept; }
+            if event.text == Key.F7 { App.goto(6); return accept; }
+            if event.text == Key.F8 && App.second-stage == 2 { App.goto(7); return accept; }
+            if event.text == Key.F9 && (App.screen == 9 || App.kwp-stage != 0) { App.goto(9); return accept; }
             if !App.replaying {
                 return reject;
             }
@@ -1338,6 +1436,10 @@ export component MainWindow inherits Window {
                     font-family: Fonts.mono;
                 }
             }
+        }
+        if App.lead-warning != "" && App.connected: Notice {
+            kind: 1;
+            text: App.lead-warning;
         }
         if App.replaying: Rule { }
         if App.replaying: ReplayBar {
@@ -1553,6 +1655,16 @@ export component MainWindow inherits Window {
             rpm: App.eprom-rpm;
             rows: App.eprom-rows;
             live-text: App.eprom-live-text;
+            afr-title: App.afr-title;
+            afr-text: App.afr-text;
+            afr-rpm: App.afr-rpm;
+            afr-rows: App.afr-rows;
+            afr-add-file => {
+                App.afr-add-file();
+            }
+            afr-clear => {
+                App.afr-clear();
+            }
             open => {
                 App.eprom-open();
             }
@@ -1607,6 +1719,9 @@ export component MainWindow inherits Window {
             }
             reset-peaks => {
                 App.dash-reset-peaks();
+            }
+            pop-out => {
+                App.dash-pop-out();
             }
         }
         if App.screen == 3: FaultsScreen {
