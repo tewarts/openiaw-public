@@ -81,6 +81,11 @@ P8 test framing (`end_by`, `stopped_status`), and the early IAW's note that faul
 
 ## Application
 
+### Not released yet
+
+- Code tidied to the Rust linter's advice: no notes left. Four rules are set aside where following them would be
+  wrong, each with a comment saying why. Nothing the program does has changed.
+
 ### v0.1.4 (2026-12-18)
 
 - A hostile click-through of every screen ([rust/docs/UI_AUDIT.md](rust/docs/UI_AUDIT.md)) found no crash and 12

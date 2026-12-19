@@ -431,6 +431,8 @@ impl TestRunner {
                 result.detail = format!("serial port error: {e}");
             }
         }
+        // the permit is given up here: nothing after this line can send a test byte (it is a marker, with no Drop)
+        #[allow(clippy::drop_non_drop)]
         drop(permit);
         result.sent = sent;
         result.duration_s = clock.now() - t0;

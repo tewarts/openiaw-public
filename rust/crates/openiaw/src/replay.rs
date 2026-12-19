@@ -214,7 +214,7 @@ pub fn run(path: &Path, families: &Families, commands: &Receiver<Command>, cance
                 rebuild.take(row);
                 pending = Some(i);
             } else {
-                post(Event::ReplayEvent { time: row.time_s, text: row.event.clone() });
+                post(Event::ReplayMark { time: row.time_s, text: row.event.clone() });
             }
         }
         if last_post.elapsed() >= POST_EVERY {

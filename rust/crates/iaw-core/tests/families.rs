@@ -78,7 +78,7 @@ fn unknown_code_in_known_family_is_family_only() {
     frame[3] = 0x86;
     frame[4] = 0x86;
     frame[5] = (frame[..5].iter().map(|&b| u32::from(b)).sum::<u32>() & 0x7F) as u8;
-    if frame[5].count_ones() % 2 == 0 {
+    if frame[5].count_ones().is_multiple_of(2) {
         frame[5] |= 0x80;
     }
     assert!(frame_problem(&frame).is_none());
@@ -104,7 +104,7 @@ fn refused(edit: impl FnOnce(&mut serde_json::Value)) -> String {
     let tables = load_tables(BUILTIN_TABLES).unwrap();
     let mut v = early_json();
     edit(&mut v);
-    load_family("edited.json", &v.to_string(), &tables).err().expect("should be refused").0
+    load_family("edited.json", &v.to_string(), &tables).expect_err("should be refused").0
 }
 
 #[test]

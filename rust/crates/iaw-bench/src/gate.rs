@@ -730,7 +730,7 @@ pub fn main(args: &[String]) -> ExitCode {
         let tmp2 = tmp.clone();
         let user_capture = capture.clone();
         let mut gate = BenchGate::new(
-            Box::new(move || Ok(Link::new(Box::new(RomPort::real_time(s2.clone())), SystemClock::new()))),
+            Box::new(move || Ok(Link::new(Box::new(RomPort::real_time(s2.clone())), SystemClock::shared()))),
             &mut op,
             tests,
             Box::new(move || {
@@ -756,7 +756,7 @@ pub fn main(args: &[String]) -> ExitCode {
         let n2 = name.clone();
         let cap2 = capture.clone();
         let mut gate = BenchGate::new(
-            Box::new(move || open_port(&n2).map(|p| Link::new(p, SystemClock::new())).map_err(|e| e.to_string())),
+            Box::new(move || open_port(&n2).map(|p| Link::new(p, SystemClock::shared())).map_err(|e| e.to_string())),
             op,
             tests,
             Box::new(move || cap2.clone()),

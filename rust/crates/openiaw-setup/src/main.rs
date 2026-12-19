@@ -76,7 +76,7 @@ fn say(o: &Options, level: MessageLevel, text: &str) {
     if o.quiet {
         println!("{text}");
     } else {
-        MessageDialog::new().set_title(&format!("{NAME} {VERSION}")).set_level(level).set_description(text).show();
+        MessageDialog::new().set_title(format!("{NAME} {VERSION}")).set_level(level).set_description(text).show();
     }
 }
 
@@ -86,7 +86,7 @@ fn ask(o: &Options, text: &str) -> bool {
     }
     matches!(
         MessageDialog::new()
-            .set_title(&format!("{NAME} {VERSION}"))
+            .set_title(format!("{NAME} {VERSION}"))
             .set_level(MessageLevel::Info)
             .set_description(text)
             .set_buttons(MessageButtons::YesNo)
@@ -153,11 +153,10 @@ fn install(o: &Options) -> Result<(), String> {
     }
     std::fs::write(o.dir.join(MARKER), VERSION).map_err(|e| format!("Could not write {}: {e}", o.dir.display()))?;
     if o.shortcuts {
-        if let Some(link) = start_menu_link() {
-            if !make_shortcut(&link, &o.dir.join("openiaw.exe")).unwrap_or(false) {
+        if let Some(link) = start_menu_link()
+            && !make_shortcut(&link, &o.dir.join("openiaw.exe")).unwrap_or(false) {
                 say(o, MessageLevel::Warning, "The Start menu entry could not be made. The program is installed; open it from its folder.");
             }
-        }
         if !register(&o.dir).unwrap_or(false) {
             say(o, MessageLevel::Warning, "The entry in Settings > Apps could not be made. To remove OpenIAW later, run uninstall.exe in its folder.");
         }

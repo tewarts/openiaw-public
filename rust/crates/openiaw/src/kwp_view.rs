@@ -121,11 +121,11 @@ pub fn connect(w: &MainWindow, busy_ports: &[String]) {
         app.set_kwp_status("Choose a lead first.".into());
         return;
     }
-    if let Some(p) = &port_name {
-        if busy_ports.contains(p) {
-            app.set_kwp_status("That lead is in use by the early-IAW connection. Disconnect it there first, or pick another lead.".into());
-            return;
-        }
+    if let Some(p) = &port_name
+        && busy_ports.contains(p)
+    {
+        app.set_kwp_status("That lead is in use by the early-IAW connection. Disconnect it there first, or pick another lead.".into());
+        return;
     }
     let (tx, rx) = channel();
     let cancel = Arc::new(AtomicBool::new(false));
@@ -219,6 +219,8 @@ fn post(weak: &Weak<MainWindow>, f: impl FnOnce(&App) + Send + 'static) {
     let _ = weak.upgrade_in_event_loop(move |w| f(&w.global::<App>()));
 }
 
+// the worker's whole context, each piece used apart: a struct for them would only be unpacked again
+#[allow(clippy::too_many_arguments)]
 fn run(
     weak: &Weak<MainWindow>,
     port_name: Option<String>,
@@ -229,7 +231,7 @@ fn run(
     stop_test: &AtomicBool,
     sim_engine: Arc<AtomicBool>,
 ) -> Result<(), String> {
-    let clock: Arc<dyn Clock> = SystemClock::new();
+    let clock: Arc<dyn Clock> = SystemClock::shared();
     let port: Box<dyn Port> = match &port_name {
         None => Box::new(KwpSimPort::new(clock.clone(), false).with_engine(sim_engine)),
         Some(name) => crate::capture::wrap(open_port(name).map_err(|e| format!("{name} could not be opened: {e}"))?, name, "KWP2000").0,

@@ -101,14 +101,16 @@ impl MapView {
         let period = if rpm > 0.0 { RPM_K / rpm } else { f64::INFINITY };
         let raw_map = map_mbar / 1000.0 * self.spec.map_div;
         let mut col = 0;
-        for i in 0..self.period_raw.len().saturating_sub(1) {
-            if period <= f64::from(self.period_raw[i]) {
+        let cols = self.period_raw.len().saturating_sub(1);
+        for (i, &p) in self.period_raw.iter().enumerate().take(cols) {
+            if period <= f64::from(p) {
                 col = i;
             }
         }
         let mut row = 0;
-        for j in 0..self.map_raw.len().saturating_sub(1) {
-            if raw_map <= f64::from(self.map_raw[j]) {
+        let rows = self.map_raw.len().saturating_sub(1);
+        for (j, &m) in self.map_raw.iter().enumerate().take(rows) {
+            if raw_map <= f64::from(m) {
                 row = j;
             }
         }

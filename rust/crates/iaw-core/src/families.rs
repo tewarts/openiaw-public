@@ -453,14 +453,13 @@ pub fn problems(fam: &FamilyFile, tables: &Tables) -> Vec<String> {
             out.push(format!("{w}: family code {} is not {}", family_code(&frame), fam.family_code));
         }
         let max_cmd = v.max_read_cmd.unwrap_or(fam.max_read_cmd).0;
-        if let Some(c) = &fam.faults.counters {
-            if c.last.0 > max_cmd {
+        if let Some(c) = &fam.faults.counters
+            && c.last.0 > max_cmd {
                 out.push(format!(
                     "{w}: fault counters end at 0x{:02X}, past the variant's table end 0x{max_cmd:02X}",
                     c.last.0
                 ));
             }
-        }
         for (name, r) in &fam.reads {
             let top = r.cmds().iter().max().copied().unwrap_or(0);
             if r.requires.iter().all(|f| v.features.contains(f)) && top > max_cmd {

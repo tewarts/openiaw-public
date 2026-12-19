@@ -161,7 +161,7 @@ mod tests {
             p.note("a, step");
         }
         let text = std::fs::read_to_string(&path).unwrap();
-        let events: Vec<String> = text.lines().filter(|l| !l.starts_with('#')).skip(1).map(|l| l.splitn(2, ',').nth(1).unwrap().to_string()).collect();
+        let events: Vec<String> = text.lines().filter(|l| !l.starts_with('#')).skip(1).map(|l| l.split_once(',').unwrap().1.to_string()).collect();
         assert_eq!(events, ["baud,5000", "tx,01 AB", "rx,01", "rx,AB", "note,a  step", "note,capture ends"]);
         assert!(text.starts_with("# OpenIAW raw capture, format 1\n# port TEST\n# family x\ntime_ms,event,data\n"));
         let _ = std::fs::remove_file(&path);

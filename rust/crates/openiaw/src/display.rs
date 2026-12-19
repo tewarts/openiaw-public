@@ -463,7 +463,7 @@ pub fn apply(w: &MainWindow, id: u64, event: Event) {
             VIEW.with(|v| v.borrow_mut().restart_trends());
             app.set_replay_event("".into());
         }
-        Event::ReplayEvent { time, text } => {
+        Event::ReplayMark { time, text } => {
             app.set_replay_event(format!("{}  {text}", clock_text(time)).into());
         }
         Event::Identified { facts, header } => {

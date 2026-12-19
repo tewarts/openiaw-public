@@ -106,7 +106,7 @@ mod tests {
         }
         fn write_bytes(&mut self, data: &[u8]) -> io::Result<()> {
             self.sent.extend_from_slice(data);
-            if self.echo_every > 0 && self.sent.len() % self.echo_every == 0 {
+            if self.echo_every > 0 && self.sent.len().is_multiple_of(self.echo_every) {
                 self.pending = Some(data[0]);
             }
             Ok(())

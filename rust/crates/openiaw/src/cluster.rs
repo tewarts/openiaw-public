@@ -106,8 +106,9 @@ fn dim(c: u32, f: f64) -> u32 {
 
 pub const THROTTLE_DIAL: (f64, f64, f64) = (103.0, 104.0, 93.0);
 pub const RPM_DIAL: (f64, f64, f64) = (627.0, 104.0, 92.0);
-/// key -> (cx, cy, labels, unit, glyph)
-pub const SMALL_DIALS: [(&str, f64, f64, [f64; 3], &str, &str); 4] = [
+/// key, cx, cy, the three scale labels, unit, glyph
+pub type SmallDial = (&'static str, f64, f64, [f64; 3], &'static str, &'static str);
+pub const SMALL_DIALS: [SmallDial; 4] = [
     ("boost", 370.0, 54.0, [0.0, 0.6, 1.2], "bar", "turbo"),
     ("battery", 263.0, 156.0, [9.0, 12.0, 15.0], "volt", "battery"),
     ("injection_time", 370.0, 156.0, [0.0, 6.0, 12.0], "ms", "injector"),
@@ -563,7 +564,7 @@ pub fn dash_state(snap: &Snapshot, family: &Family, boost_ref: &mut BoostReferen
     let mut tips = BTreeMap::new();
     for (key, _, _, _, _, _, tip) in LAMPS {
         let mut t = if key == "sync" && p8 { "ECU synchronised: advance valid".to_string() } else { tip.to_string() };
-        if lamps.get(key).copied().flatten().is_none() && lamps.get(key).is_some() {
+        if lamps.get(key).copied().flatten().is_none() && lamps.contains_key(key) {
             t.push_str(NOT_SENT);
         }
         tips.insert(key, t);

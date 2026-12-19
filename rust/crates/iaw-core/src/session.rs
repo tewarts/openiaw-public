@@ -192,7 +192,7 @@ impl Session {
         if frame.is_some() {
             self.id_source = Some(IdSource::Burst);
         }
-        self.to_runtime_baud()?;
+        self.switch_to_runtime_baud()?;
         self.link.detect_echo()?;
         if frame.is_none() {
             self.state = State::Probe;
@@ -204,7 +204,7 @@ impl Session {
         Ok(self.adopt(frame))
     }
 
-    fn to_runtime_baud(&mut self) -> Result<(), LinkError> {
+    fn switch_to_runtime_baud(&mut self) -> Result<(), LinkError> {
         let (baud, fallback) = self
             .families
             .values()
@@ -274,7 +274,7 @@ impl Session {
         self.variant_index = variant_index;
         self.id_source = Some(IdSource::Manual);
         if self.link.baud.is_none() {
-            self.to_runtime_baud()?;
+            self.switch_to_runtime_baud()?;
         }
         // the lead is checked again: the ignition may have been off when it was first probed
         self.link.detect_echo()?;

@@ -170,10 +170,10 @@ impl ReadScheduler {
 
     pub fn next_batch(&mut self) -> Vec<String> {
         let mut batch = self.fast.clone();
-        if self.cycle % MEDIUM_EVERY == 0 {
+        if self.cycle.is_multiple_of(MEDIUM_EVERY) {
             batch.extend(self.medium.iter().cloned());
         }
-        if self.cycle % SLOW_EVERY == 0 {
+        if self.cycle.is_multiple_of(SLOW_EVERY) {
             batch.extend(self.slow.iter().cloned());
         }
         self.cycle += 1;

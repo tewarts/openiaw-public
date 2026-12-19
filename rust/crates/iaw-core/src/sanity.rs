@@ -60,8 +60,8 @@ pub struct Flag {
 pub fn check(family_id: &str, values: &BTreeMap<String, (u32, f64)>, rpm: Option<f64>) -> BTreeMap<String, Flag> {
     let mut flags = BTreeMap::new();
     for (name, limit) in raw_limits(family_id) {
-        if let Some(&(raw, _)) = values.get(*name) {
-            if raw <= limit.low || raw >= limit.high {
+        if let Some(&(raw, _)) = values.get(*name)
+            && (raw <= limit.low || raw >= limit.high) {
                 let side = if raw <= limit.low { "low" } else { "high" };
                 flags.insert(
                     name.to_string(),
@@ -72,10 +72,9 @@ pub fn check(family_id: &str, values: &BTreeMap<String, (u32, f64)>, rpm: Option
                     },
                 );
             }
-        }
     }
-    if let Some(&(_, volts)) = values.get("battery") {
-        if !(8.0..=16.0).contains(&volts) {
+    if let Some(&(_, volts)) = values.get("battery")
+        && !(8.0..=16.0).contains(&volts) {
             flags.insert(
                 "battery".into(),
                 Flag {
@@ -85,11 +84,10 @@ pub fn check(family_id: &str, values: &BTreeMap<String, (u32, f64)>, rpm: Option
                 },
             );
         }
-    }
     // the P8 shows its valve's self-cleaning cycle as status 0x15 bit 7, not as a duty over 100 %
     let self_cleaning = values.get("status_15").is_some_and(|&(raw, _)| raw & 0x80 != 0);
-    if let (Some(&(_, duty)), Some(rpm)) = (values.get("vae"), rpm) {
-        if rpm >= RUNNING_RPM && duty <= 100.0 && !self_cleaning && !(20.0..=90.0).contains(&duty) {
+    if let (Some(&(_, duty)), Some(rpm)) = (values.get("vae"), rpm)
+        && rpm >= RUNNING_RPM && duty <= 100.0 && !self_cleaning && !(20.0..=90.0).contains(&duty) {
             flags.insert(
                 "vae".into(),
                 Flag {
@@ -101,6 +99,5 @@ pub fn check(family_id: &str, values: &BTreeMap<String, (u32, f64)>, rpm: Option
                 },
             );
         }
-    }
     flags
 }

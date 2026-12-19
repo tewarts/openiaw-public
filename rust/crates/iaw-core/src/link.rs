@@ -30,7 +30,7 @@ pub trait Clock: Send + Sync {
 pub struct SystemClock(Instant);
 
 impl SystemClock {
-    pub fn new() -> Arc<dyn Clock> {
+    pub fn shared() -> Arc<dyn Clock> {
         Arc::new(SystemClock(Instant::now()))
     }
 }
@@ -475,11 +475,10 @@ mod tests {
                 if self.echo {
                     self.rx.push_back(b);
                 }
-                if b != 0 {
-                    if let Some(r) = (self.answer)(b) {
+                if b != 0
+                    && let Some(r) = (self.answer)(b) {
                         self.rx.push_back(r);
                     }
-                }
             }
             Ok(())
         }

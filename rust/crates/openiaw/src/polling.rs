@@ -98,9 +98,12 @@ struct Picker {
     afr: bool,
 }
 
+/// How a new choice reaches the worker.
+type Sender = Box<dyn Fn(Choice)>;
+
 thread_local! {
     static P: RefCell<Picker> = RefCell::new(Picker::default());
-    static SEND: RefCell<Option<Box<dyn Fn(Choice)>>> = const { RefCell::new(None) };
+    static SEND: RefCell<Option<Sender>> = const { RefCell::new(None) };
 }
 
 /// How a new choice reaches the worker (set by main).

@@ -321,11 +321,10 @@ impl KwpLink {
         let first = self.port.read_byte(timeout)?.ok_or_else(|| KwpError::Timeout("no reply from the ECU".into()))?;
         bytes.push(first);
         loop {
-            if let Some((len, start)) = header_len(&bytes) {
-                if bytes.len() == start + len + 1 {
+            if let Some((len, start)) = header_len(&bytes)
+                && bytes.len() == start + len + 1 {
                     return Ok(bytes);
                 }
-            }
             match self.port.read_byte(BYTE_TIMEOUT)? {
                 Some(b) => bytes.push(b),
                 None => return Err(KwpError::Timeout(format!("a reply cut short after {}", hex(&bytes)))),

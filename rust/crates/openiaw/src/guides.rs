@@ -218,7 +218,10 @@ fn idle_go(g: &mut Guides, index: usize) {
     let bypass = steps.iter().position(|s| s.key == "bypass");
     if Some(g.idle) == bypass && index > g.idle {
         // the base idle, to compare with once the valve is back
-        g.recorded_rpm = crate::display::with_last(|now| fresh_rpm(now));
+        // the closure is needed: the function on its own is not general enough over the borrowed lifetimes
+        #[allow(clippy::redundant_closure)]
+        let rpm = crate::display::with_last(|now| fresh_rpm(now));
+        g.recorded_rpm = rpm;
     }
     g.idle = index.min(steps.len() - 1);
 }

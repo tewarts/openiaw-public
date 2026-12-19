@@ -174,7 +174,7 @@ fn list_recordings() -> Vec<RecordingRow> {
             Some((m.modified().ok()?, e.path(), m.len()))
         })
         .collect();
-    files.sort_by(|a, b| b.0.cmp(&a.0));
+    files.sort_by_key(|f| std::cmp::Reverse(f.0));
     files
         .into_iter()
         .take(8)
@@ -566,10 +566,10 @@ fn main() -> Result<(), slint::PlatformError> {
             // the leads the early-IAW sessions hold
             let mut busy = Vec::new();
             for (open, index) in [(st.connection.is_some(), app.get_port_index()), (st.second.is_some(), app.get_second_index())] {
-                if open {
-                    if let Some(p) = (index.max(0) as usize).checked_sub(FIRST_SERIAL).and_then(|i| st.serial_ports.get(i)) {
-                        busy.push(p.clone());
-                    }
+                if open
+                    && let Some(p) = (index.max(0) as usize).checked_sub(FIRST_SERIAL).and_then(|i| st.serial_ports.get(i))
+                {
+                    busy.push(p.clone());
                 }
             }
             drop(st);

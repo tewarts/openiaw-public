@@ -68,7 +68,7 @@ pub enum Event {
     ReplayPosition { time: f64, duration: f64, paused: bool, finished: bool },
     /// The replay jumped: trends start again.
     ReplaySeek,
-    ReplayEvent { time: f64, text: String },
+    ReplayMark { time: f64, text: String },
     /// The schedule in use: the family, the reads it can poll, the choice and the measured cycle time.
     Polling { family: String, reads: indexmap::IndexMap<String, iaw_core::families::ReadSpec>, choice: crate::polling::Choice, cycle_s: Option<f64> },
     Stopped { error: Option<String> },
@@ -89,10 +89,7 @@ pub fn run(
         PortChoice::Replay(path) => crate::replay::run(&path, &families, &commands, &cancel, &post),
         choice => session_loop(choice, families, &commands, &cancel, &abort, &post),
     };
-    let error = match result {
-        Ok(()) => None,
-        Err(e) => Some(e),
-    };
+    let error = result.err();
     post(Event::Stopped { error });
 }
 
@@ -135,7 +132,7 @@ fn session_loop(
     post: &Post,
 ) -> Result<(), String> {
     let cancel: &AtomicBool = cancel_arc;
-    let clock = SystemClock::new();
+    let clock = SystemClock::shared();
     let (link, window) = open(choice, &families, clock)?;
     let mut s = Session::new(link, families);
     let bauds = s.id_bauds();
@@ -294,6 +291,8 @@ fn stop_log(s: &Session, recorder: &mut Option<Recorder>, post: &Post, why: Opti
 }
 
 /// One actuator test, start to finish; reads stop while it runs (the ECU does not answer them).
+// the session, the runner, the test and the three ways to report it, each used apart
+#[allow(clippy::too_many_arguments)]
 fn run_test(
     s: &mut Session,
     runner: &mut TestRunner,

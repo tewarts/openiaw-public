@@ -147,8 +147,8 @@ impl Poller {
             self.read_faults(s, &reads)?;
         }
         let counters = s.family().and_then(|f| f.data.faults.counters.clone());
-        if let Some(c) = counters {
-            if s.state != State::Lost && now - self.last_counter_t >= COUNTER_PERIOD_S {
+        if let Some(c) = counters
+            && s.state != State::Lost && now - self.last_counter_t >= COUNTER_PERIOD_S {
                 self.last_counter_t = now;
                 for reg in c.first.0..=c.last.0 {
                     match s.read_register(reg) {
@@ -160,7 +160,6 @@ impl Poller {
                     }
                 }
             }
-        }
         Ok(self.snapshot(s))
     }
 
@@ -232,11 +231,10 @@ impl Poller {
             live.extend(&self.live_active);
         }
         for (name, r) in &fam.data.reads {
-            if r.role.as_deref() == Some("status") {
-                if let Some(&(raw, _)) = fresh.get(name) {
+            if r.role.as_deref() == Some("status")
+                && let Some(&(raw, _)) = fresh.get(name) {
                     live.insert(r.cmds()[0], raw as u8);
                 }
-            }
         }
         snap.status = decode_status(&fam.data.faults, &live, &features);
         snap

@@ -262,13 +262,11 @@ impl SimEcuPort {
         let mut regs: BTreeMap<u8, u8> = cfg.views["active"].iter().map(|h| (h.0, 0)).collect();
         let mut hits = Vec::new(); // (bit, stuck low?)
         for (read, limit) in raw_limits(&self.family.id) {
-            if let Some(&raw) = raws.get(*read) {
-                if raw <= limit.low || raw >= limit.high {
-                    if let Some(b) = layout.bits.iter().find(|b| b.name == limit.fault) {
+            if let Some(&raw) = raws.get(*read)
+                && (raw <= limit.low || raw >= limit.high)
+                    && let Some(b) = layout.bits.iter().find(|b| b.name == limit.fault) {
                         hits.push((b.clone(), raw <= limit.low));
                     }
-                }
-            }
         }
         let injected = self.model.lock().unwrap().injected_faults.clone();
         hits.extend(layout.bits.iter().filter(|b| injected.contains(&b.name)).map(|b| (b.clone(), true)));
@@ -342,11 +340,10 @@ impl SimEcuPort {
             if (first..=last).contains(&cmd) {
                 return Some(self.variant.frame[(cmd - first) as usize]);
             }
-            if let (Some([cf, cl]), Some(codric)) = (&q.codric, &self.variant.spec.codric) {
-                if (cf.0..=cl.0).contains(&cmd) {
+            if let (Some([cf, cl]), Some(codric)) = (&q.codric, &self.variant.spec.codric)
+                && (cf.0..=cl.0).contains(&cmd) {
                     return Some(codric.as_bytes().get((cmd - cf.0) as usize).copied().unwrap_or(0x20));
                 }
-            }
         }
         if cmd > self.variant.max_read_cmd {
             return None; // past the read table

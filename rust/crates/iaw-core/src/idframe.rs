@@ -6,7 +6,7 @@
 /// `"55 B3 80 AD 08 3D"` or `"55B380AD083D"` -> bytes.
 pub fn parse_frame(text: &str) -> Result<Vec<u8>, String> {
     let hex: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-    if !hex.is_ascii() || hex.len() % 2 != 0 {
+    if !hex.is_ascii() || !hex.len().is_multiple_of(2) {
         return Err(format!("{text:?} is not hex"));
     }
     (0..hex.len())
