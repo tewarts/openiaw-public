@@ -155,6 +155,10 @@ simulator and saves both maps with the engine's cells outlined.
 `openiaw --snapshot <folder> <simulator> scope` runs the drive cycle and checks the scope, Freeze and stepping.
 `openiaw --snapshot <folder> <simulator> polling` picks a few values, then AFR tuning, and saves the dialog.
 `openiaw --snapshot <folder> 0 rom <image.bin>` runs the image on the ROM simulator and saves the screens.
+`openiaw --snapshot <folder> <simulator> simwin` picks the simulator, drives it from the Simulator controls window,
+connects, and checks the window follows a preset and closes when a lead is picked.
+`openiaw --snapshot <folder> 0 tools <capture.txt>` saves the VIN decoder with a VIN typed in, and the capture
+window reading the capture.
 `openiaw --snapshot <folder> 0 audit` clicks through every screen in 77 hostile steps (rust/docs/UI_AUDIT.md) and
 writes `audit.log` with the state after each.
 A snapshot run never changes the saved settings.

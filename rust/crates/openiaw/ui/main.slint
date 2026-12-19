@@ -2,7 +2,7 @@
 // screens, and the Dashboard. The look follows the shared design kit (design/design-language.md); read only throughout, since this
 // milestone cannot send anything that changes the car.
 
-import { ScrollView, ComboBox, Slider, CheckBox, LineEdit, TextEdit } from "std-widgets.slint";
+import { ScrollView, ListView, ComboBox, Slider, CheckBox, LineEdit, TextEdit } from "std-widgets.slint";
 import { Palette, Fonts, Sizes, Mark, MarkCell, FaultMark, Rule, ColumnHead, SectionHeading, Btn, Notice, MarksLegend, DangerBtn } from "theme.slint";
 import { TestCard, Check, Confirm, TestsScreen, ConfirmDialog } from "tests.slint";
 import { RecordingRow, RecordingsList, ReplayBar } from "record.slint";
@@ -71,6 +71,11 @@ export global App {
     in property <[string]> variants;
     in-out property <int> variant-index;
     in property <bool> sim-controls;
+    // a bench simulator is picked in the list (connected or not)
+    in property <bool> sim-picked;
+    callback sim-window-open();
+    callback port-picked();
+    callback vin-window-open();
     // ---- the ROM simulator (src/rom_sim.rs)
     in property <int> rom-index;
     in-out property <string> rom-path;
@@ -451,6 +456,9 @@ component ConnectScreen inherits ScrollView {
                         model: App.ports;
                         current-index <=> App.port-index;
                         enabled: App.connect-stage == 0;
+                        selected => {
+                            App.port-picked();
+                        }
                     }
                     Btn {
                         text: "Refresh";
@@ -521,6 +529,18 @@ component ConnectScreen inherits ScrollView {
                 text: App.connect-stage == 1 || App.connect-stage == 3 ? "Cancel" : App.replaying ? "Stop the replay" : "Disconnect";
                 clicked => {
                     App.disconnect();
+                }
+            }
+            if App.sim-picked || App.sim-controls: Btn {
+                text: "Simulator controls";
+                clicked => {
+                    App.sim-window-open();
+                }
+            }
+            Btn {
+                text: "VIN decoder";
+                clicked => {
+                    App.vin-window-open();
                 }
             }
             if !App.connected && App.connect-stage == 0: Btn {
@@ -753,140 +773,6 @@ component ConnectScreen inherits ScrollView {
                 shown: Math.round(self.value);
                 changed => {
                     App.rom-adc-changed(a.channel, self.value);
-                }
-            }
-        }
-        if App.sim-controls: VerticalLayout {
-            spacing: Sizes.space-s;
-            SectionHeading {
-                title: "Simulated engine";
-                caption: "The simulated ECU turns these into the raw bytes the factory tables give, so every screen works as with a car.";
-            }
-            SimSlider {
-                label: "Engine speed";
-                minimum: 0;
-                maximum: 7000;
-                value <=> App.sim-rpm;
-                shown: Math.round(App.sim-rpm) + " rpm";
-                changed => {
-                    App.sim-changed();
-                }
-            }
-            SimSlider {
-                label: "Throttle";
-                minimum: 0.8;
-                maximum: 85;
-                value <=> App.sim-throttle;
-                shown: Math.round(App.sim-throttle) + " deg";
-                changed => {
-                    App.sim-changed();
-                }
-            }
-            SimSlider {
-                label: "Coolant";
-                minimum: -20;
-                maximum: 120;
-                value <=> App.sim-coolant;
-                shown: Math.round(App.sim-coolant) + " degC";
-                changed => {
-                    App.sim-changed();
-                }
-            }
-            SimSlider {
-                label: "Intake air";
-                minimum: -20;
-                maximum: 80;
-                value <=> App.sim-air;
-                shown: Math.round(App.sim-air) + " degC";
-                changed => {
-                    App.sim-changed();
-                }
-            }
-            HorizontalLayout {
-                spacing: Sizes.space-s;
-                alignment: start;
-                Text {
-                    text: "Presets:";
-                    vertical-alignment: center;
-                    color: Palette.ink;
-                }
-                for p[i] in ["Key on, engine off", "Idle", "Cruise", "Full boost"]: Btn {
-                    text: p;
-                    clicked => {
-                        App.sim-preset(i);
-                    }
-                }
-            }
-            HorizontalLayout {
-                spacing: Sizes.space-xl;
-                alignment: start;
-                CheckBox {
-                    text: "Throttle sensor shorted";
-                    checked <=> App.sim-short-throttle;
-                    toggled => {
-                        App.sim-changed();
-                    }
-                }
-                CheckBox {
-                    text: "Coolant sensor shorted";
-                    checked <=> App.sim-short-coolant;
-                    toggled => {
-                        App.sim-changed();
-                    }
-                }
-                CheckBox {
-                    text: "MAP sensor shorted";
-                    checked <=> App.sim-short-map;
-                    toggled => {
-                        App.sim-changed();
-                    }
-                }
-                CheckBox {
-                    text: "Air sensor shorted";
-                    checked <=> App.sim-short-air;
-                    toggled => {
-                        App.sim-changed();
-                    }
-                }
-                CheckBox {
-                    text: "Coolant sensor fault";
-                    checked <=> App.sim-coolant-fault;
-                    toggled => {
-                        App.sim-changed();
-                    }
-                }
-            }
-            Text {
-                text: "Drive cycle: one step per line, duration_ms | rpm from | rpm to. It loops until stopped, and the throttle follows the engine speed.";
-                color: Palette.grey;
-                wrap: word-wrap;
-            }
-            HorizontalLayout {
-                spacing: Sizes.space-m;
-                alignment: start;
-                TextEdit {
-                    width: 320px;
-                    height: 120px;
-                    text <=> App.sim-drive-text;
-                    font-size: 14px;
-                    enabled: !App.sim-drive-running;
-                }
-                VerticalLayout {
-                    spacing: Sizes.space-s;
-                    alignment: start;
-                    Btn {
-                        text: App.sim-drive-running ? "Stop the drive cycle" : "Run the drive cycle";
-                        primary: !App.sim-drive-running;
-                        clicked => {
-                            App.sim-drive-toggle();
-                        }
-                    }
-                    Text {
-                        text: App.sim-drive-status;
-                        color: Palette.ink;
-                        wrap: word-wrap;
-                        width: 320px;
-                    }
                 }
             }
         }
@@ -1769,6 +1655,357 @@ export component MainWindow inherits Window {
         confirmed(cleared) => {
             App.confirm-open = false;
             App.test-confirmed(App.confirm.id, cleared);
+        }
+    }
+}
+
+// The bench simulator's controls, in a window of their own beside the main one (as in the former Python version):
+// they stay at hand while the Live values or the Dashboard are open. Its values are copied to and from App by main.rs.
+export component SimWindow inherits Window {
+    title: "OpenIAW: simulator controls";
+    default-font-family: Fonts.sans;
+    default-font-size: Sizes.body;
+    background: Palette.paper;
+    preferred-width: 820px;
+    min-width: 620px;
+    in property <string> which;
+    in property <bool> live;
+    in-out property <float> rpm: 850;
+    in-out property <float> throttle: 0.8;
+    in-out property <float> coolant: 88;
+    in-out property <float> air: 28;
+    in-out property <bool> short-throttle;
+    in-out property <bool> short-coolant;
+    in-out property <bool> short-map;
+    in-out property <bool> short-air;
+    in-out property <bool> coolant-fault;
+    in-out property <string> drive-text;
+    in property <bool> drive-running;
+    in property <string> drive-status;
+    callback changed();
+    callback preset(int);
+    callback drive-toggle();
+    VerticalLayout {
+        padding: Sizes.space-l;
+            spacing: Sizes.space-s;
+            SectionHeading {
+                title: root.which;
+                caption: root.live ? "The simulated ECU turns these into the raw bytes the factory tables give, so every screen works as with a car." : "Not connected: these apply from the moment you press Connect.";
+            }
+            SimSlider {
+                label: "Engine speed";
+                minimum: 0;
+                maximum: 7000;
+                value <=> root.rpm;
+                shown: Math.round(root.rpm) + " rpm";
+                changed => {
+                    root.changed();
+                }
+            }
+            SimSlider {
+                label: "Throttle";
+                minimum: 0.8;
+                maximum: 85;
+                value <=> root.throttle;
+                shown: Math.round(root.throttle) + " deg";
+                changed => {
+                    root.changed();
+                }
+            }
+            SimSlider {
+                label: "Coolant";
+                minimum: -20;
+                maximum: 120;
+                value <=> root.coolant;
+                shown: Math.round(root.coolant) + " degC";
+                changed => {
+                    root.changed();
+                }
+            }
+            SimSlider {
+                label: "Intake air";
+                minimum: -20;
+                maximum: 80;
+                value <=> root.air;
+                shown: Math.round(root.air) + " degC";
+                changed => {
+                    root.changed();
+                }
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-s;
+                alignment: start;
+                Text {
+                    text: "Presets:";
+                    vertical-alignment: center;
+                    color: Palette.ink;
+                }
+                for p[i] in ["Key on, engine off", "Idle", "Cruise", "Full boost"]: Btn {
+                    text: p;
+                    clicked => {
+                        root.preset(i);
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-xl;
+                alignment: start;
+                CheckBox {
+                    text: "Throttle sensor shorted";
+                    checked <=> root.short-throttle;
+                    toggled => {
+                        root.changed();
+                    }
+                }
+                CheckBox {
+                    text: "Coolant sensor shorted";
+                    checked <=> root.short-coolant;
+                    toggled => {
+                        root.changed();
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-xl;
+                alignment: start;
+                CheckBox {
+                    text: "MAP sensor shorted";
+                    checked <=> root.short-map;
+                    toggled => {
+                        root.changed();
+                    }
+                }
+                CheckBox {
+                    text: "Air sensor shorted";
+                    checked <=> root.short-air;
+                    toggled => {
+                        root.changed();
+                    }
+                }
+                CheckBox {
+                    text: "Coolant sensor fault";
+                    checked <=> root.coolant-fault;
+                    toggled => {
+                        root.changed();
+                    }
+                }
+            }
+            Text {
+                text: "Drive cycle: one step per line, duration_ms | rpm from | rpm to. It loops until stopped, and the throttle follows the engine speed.";
+                color: Palette.grey;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: Sizes.space-m;
+                alignment: start;
+                TextEdit {
+                    width: 320px;
+                    height: 120px;
+                    text <=> root.drive-text;
+                    font-size: 14px;
+                    enabled: !root.drive-running;
+                }
+                VerticalLayout {
+                    spacing: Sizes.space-s;
+                    alignment: start;
+                    Btn {
+                        text: root.drive-running ? "Stop the drive cycle" : "Run the drive cycle";
+                        primary: !root.drive-running;
+                        clicked => {
+                            root.drive-toggle();
+                        }
+                    }
+                    Text {
+                        text: root.drive-status;
+                        color: Palette.ink;
+                        wrap: word-wrap;
+                        width: 320px;
+                    }
+                }
+            }
+        }
+}
+
+// A VIN typed or pasted in, decoded on its own: no car profile and no connection needed.
+export component VinWindow inherits Window {
+    title: "OpenIAW: VIN decoder";
+    default-font-family: Fonts.sans;
+    default-font-size: Sizes.body;
+    background: Palette.paper;
+    preferred-width: 760px;
+    min-width: 520px;
+    preferred-height: 520px;
+    in-out property <string> vin;
+    in property <[VinLine]> lines;
+    callback edited(string);
+    callback copy();
+    VerticalLayout {
+        padding: Sizes.space-l;
+        spacing: Sizes.space-m;
+        SectionHeading {
+            vertical-stretch: 0;
+            title: "VIN decoder";
+            caption: "The 17 characters on the plate, the windscreen or the logbook. Decoded from the published VIN rules; the ECU does not send a VIN, so nothing here comes from the car.";
+        }
+        HorizontalLayout {
+            spacing: Sizes.space-m;
+            LineEdit {
+                text <=> root.vin;
+                placeholder-text: "ZLA831AB000123456";
+                font-size: Sizes.body;
+                horizontal-stretch: 1;
+                edited(t) => {
+                    root.edited(t);
+                }
+            }
+            Btn {
+                text: "Copy";
+                enabled: root.lines.length > 0;
+                clicked => {
+                    root.copy();
+                }
+            }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                if root.lines.length == 0: Text {
+                    text: "Type or paste a VIN above. Spaces and dashes are ignored; I, O and Q are never used in a VIN.";
+                    color: Palette.grey;
+                    wrap: word-wrap;
+                }
+                for l in root.lines: HorizontalLayout {
+                    padding-top: 3px;
+                    padding-bottom: 3px;
+                    spacing: Sizes.space-l;
+                    Text {
+                        text: l.label;
+                        width: 200px;
+                        color: Palette.grey;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: l.value;
+                        horizontal-stretch: 1;
+                        wrap: word-wrap;
+                        color: l.warn ? Palette.red : Palette.ink;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export struct CaptureRow {
+    time: string,
+    // 0 sent, 1 received, 2 an event (a baud change, the line held low, a note)
+    dir: int,
+    bytes: string,
+    meaning: string,
+    warn: bool,
+}
+
+// A tester's raw capture, read back byte by byte with what each exchange means.
+export component CaptureWindow inherits Window {
+    title: "OpenIAW: raw capture";
+    default-font-family: Fonts.sans;
+    default-font-size: Sizes.body;
+    background: Palette.paper;
+    preferred-width: 1100px;
+    preferred-height: 720px;
+    min-width: 700px;
+    min-height: 400px;
+    in property <string> file;
+    in property <[string]> summary;
+    in property <[CaptureRow]> rows;
+    callback copy();
+    VerticalLayout {
+        padding: Sizes.space-l;
+        spacing: Sizes.space-s;
+        HorizontalLayout {
+            spacing: Sizes.space-m;
+            SectionHeading {
+                horizontal-stretch: 1;
+                title: "Raw capture";
+                caption: root.file;
+            }
+            Btn {
+                text: "Copy as text";
+                clicked => {
+                    root.copy();
+                }
+            }
+        }
+        for s in root.summary: Text {
+            text: s;
+            wrap: word-wrap;
+            color: Palette.ink;
+        }
+        HorizontalLayout {
+            padding-top: Sizes.space-s;
+            spacing: Sizes.space-m;
+            Text {
+                text: "ms";
+                width: 80px;
+                horizontal-alignment: right;
+                color: Palette.grey;
+                font-size: Sizes.caption;
+            }
+            Text {
+                text: "";
+                width: 70px;
+            }
+            Text {
+                text: "Bytes";
+                width: 220px;
+                color: Palette.grey;
+                font-size: Sizes.caption;
+            }
+            Text {
+                text: "What they mean";
+                horizontal-stretch: 1;
+                color: Palette.grey;
+                font-size: Sizes.caption;
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Palette.hairline;
+        }
+        ListView {
+            vertical-stretch: 1;
+            for r in root.rows: HorizontalLayout {
+                padding-top: 2px;
+                padding-bottom: 2px;
+                spacing: Sizes.space-m;
+                Text {
+                    text: r.time;
+                    width: 80px;
+                    horizontal-alignment: right;
+                    color: Palette.grey;
+                    font-family: Fonts.mono;
+                }
+                Text {
+                    text: r.dir == 0 ? "sent" : r.dir == 1 ? "received" : "";
+                    width: 70px;
+                    color: r.dir == 0 ? Palette.ink : Palette.grey;
+                    font-weight: r.dir == 0 ? 600 : 400;
+                }
+                Text {
+                    text: r.bytes;
+                    width: 220px;
+                    font-family: Fonts.mono;
+                    color: Palette.ink;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: r.meaning;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                    color: r.warn ? Palette.red : r.dir == 2 ? Palette.grey : Palette.ink;
+                }
+            }
         }
     }
 }

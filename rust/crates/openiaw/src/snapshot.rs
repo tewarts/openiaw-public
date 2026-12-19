@@ -389,9 +389,13 @@ pub fn schedule(w: &MainWindow, dir: PathBuf, sim: i32) {
 }
 
 fn save(w: &MainWindow, dir: &std::path::Path, name: &str) {
+    save_window(w.window(), dir, name);
+}
+
+fn save_window(w: &slint::Window, dir: &std::path::Path, name: &str) {
     let path = dir.join(name);
     let result = (|| -> Result<(), String> {
-        let shot = w.window().take_snapshot().map_err(|e| e.to_string())?;
+        let shot = w.take_snapshot().map_err(|e| e.to_string())?;
         let file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
         let mut enc = png::Encoder::new(std::io::BufWriter::new(file), shot.width(), shot.height());
         enc.set_color(png::ColorType::Rgba);
@@ -405,6 +409,101 @@ fn save(w: &MainWindow, dir: &std::path::Path, name: &str) {
         Err(e) => eprintln!("snapshot: {name} failed: {e}"),
     }
 }
+
+/// `openiaw --snapshot <folder> <sim> simwin`: picks the simulator (its controls window opens), moves the engine speed
+/// from that window, connects, runs a preset from it, and saves both windows on the way.
+pub fn schedule_simwin(w: &MainWindow, dir: PathBuf, sim: i32) {
+    let weak = w.as_weak();
+    let step = Rc::new(std::cell::Cell::new(0u32));
+    let timer = Rc::new(Timer::default());
+    let t2 = timer.clone();
+    timer.start(TimerMode::Repeated, Duration::from_millis(500), move || {
+        let Some(w) = weak.upgrade() else { return };
+        let app = w.global::<App>();
+        let n = step.get();
+        step.set(n + 1);
+        let Some(sw) = crate::simwin::window() else { return };
+        match n {
+            1 => {
+                app.set_port_index(sim);
+                app.invoke_port_picked();
+            }
+            3 => {
+                println!("snapshot: picked: window shown {}, live {}", sw.window().is_visible(), sw.get_live());
+                save_window(sw.window(), &dir, "simwin-picked.png");
+                sw.set_rpm(3300.0);
+                sw.invoke_changed();
+                println!("snapshot: window rpm 3300 -> App {}", app.get_sim_rpm());
+                app.invoke_connect();
+            }
+            9 => {
+                sw.invoke_preset(3);
+                println!("snapshot: preset Full boost -> window rpm {}, throttle {}, live {}", sw.get_rpm(), sw.get_throttle(), sw.get_live());
+            }
+            12 => {
+                app.set_screen(4);
+                save_window(sw.window(), &dir, "simwin-live.png");
+                save(&w, &dir, "simwin-dash.png");
+                println!("snapshot: dash rpm text {}", app.get_dash_readings().iter().map(|r| format!("{}={}", r.label, r.value)).collect::<Vec<_>>().join(" "));
+                app.invoke_disconnect();
+            }
+            13 => {
+                println!("snapshot: after disconnect live {}", sw.get_live());
+                app.set_port_index(FIRST_SERIAL_FOR_SNAPSHOT);
+                app.invoke_port_picked();
+                println!("snapshot: lead picked: window shown {}", sw.window().is_visible());
+                t2.stop();
+                let _ = slint::quit_event_loop();
+            }
+            _ => {}
+        }
+    });
+    std::mem::forget(timer);
+}
+
+/// `openiaw --snapshot <folder> <sim> tools <capture file>`: the VIN decoder with a VIN typed in, then the capture
+/// window reading `capture`, then a recording row for it.
+pub fn schedule_tools(w: &MainWindow, dir: PathBuf, capture: PathBuf) {
+    let weak = w.as_weak();
+    let step = Rc::new(std::cell::Cell::new(0u32));
+    let timer = Rc::new(Timer::default());
+    let t2 = timer.clone();
+    timer.start(TimerMode::Repeated, Duration::from_millis(500), move || {
+        let Some(w) = weak.upgrade() else { return };
+        let app = w.global::<App>();
+        let n = step.get();
+        step.set(n + 1);
+        match n {
+            1 => app.invoke_vin_window_open(),
+            2 => {
+                let Some(v) = crate::tools::vin_window() else { return };
+                v.set_vin("ZLA831AB000356821".into());
+                v.invoke_edited("ZLA831AB000356821".into());
+                println!("snapshot: vin lines {}", v.get_lines().row_count());
+            }
+            3 => {
+                if let Some(v) = crate::tools::vin_window() {
+                    save_window(v.window(), &dir, "vin-decoder.png");
+                }
+                app.invoke_replay(capture.display().to_string().into());
+            }
+            5 => {
+                if let Some(c) = crate::tools::capture_window() {
+                    println!("snapshot: capture rows {}, summary {:?}", c.get_rows().row_count(), c.get_summary().iter().collect::<Vec<_>>());
+                    save_window(c.window(), &dir, "capture.png");
+                }
+                println!("snapshot: main still on screen {}, connected {}", w.window().is_visible(), app.get_connected());
+                t2.stop();
+                let _ = slint::quit_event_loop();
+            }
+            _ => {}
+        }
+    });
+    std::mem::forget(timer);
+}
+
+/// The first entry after the simulators and the ROM simulator.
+const FIRST_SERIAL_FOR_SNAPSHOT: i32 = 4;
 
 /// `openiaw --snapshot <folder> <sim> polling`: opens the Polling dialog, picks a few values, then AFR tuning.
 pub fn schedule_polling(w: &MainWindow, dir: PathBuf, sim: i32) {

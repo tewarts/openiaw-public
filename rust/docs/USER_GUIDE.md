@@ -32,9 +32,14 @@ Settings and recordings live outside the program folder, so an update or a remov
 - 12 V for the lead. **The 3-pin socket has no +12 V**, so feed the lead's OBD pin 16 (a cigarette-lighter lead is
   usual). Without it the lead's K-line side is dead.
 
-Before the first connection press **Check the lead** on the Connect screen. It sends only `0x00`, which every
-IAW ignores, and says whether the lead echoes (a single-wire K-line lead does; both kinds work) and how fast the
-adapter answers.
+Plug the lead in before starting OpenIAW, or at any time while nothing is connected: the lead list names the chip
+behind each port ("COM4 (FTDI USB lead)"), lists FTDI leads first, and picks a lead that is plugged in when the
+last one used is not. A lead plugged in or pulled out is noticed within two seconds.
+
+Before the first connection press **Check the lead** on the Connect screen. It says whether the port is there at
+all, what chip is behind it (FTDI is the one to have), and for an FTDI lead whether its latency timer is set to
+1 ms (read from Windows, never changed). It then sends only `0x00`, which every IAW ignores, and says whether the
+lead echoes (a single-wire K-line lead does; both kinds work) and how fast the adapter answers.
 
 ## Connecting
 
@@ -139,13 +144,26 @@ KWP2000> <port>.txt`). One file is made each time you connect. It is for ECUs Op
 F40's, and for reporting trouble on the wire; [TESTING.md](TESTING.md) says how to send one. The tick is kept until
 you untick it. A simulator is never captured.
 
+Captures are listed with the recordings. **Read** opens one in its own window, byte by byte: what was sent and
+received, with the lead's echo folded away, and what each exchange means (the ID frame and the ECU it names, each
+read command and its value, test bytes, and for KWP2000 each frame's service, value or refusal). **Copy as text**
+puts it all on the clipboard. **Open a recording or capture kept elsewhere** opens one sent to you.
+
+## VIN decoder
+
+**VIN decoder** on the Connect screen opens a window that decodes any 17-character VIN, with no car connected:
+maker, model, check digit, model year where it is coded, and serial. The ECU does not send a VIN; the same
+decoding shows under the car profile when a VIN is typed there.
+
 ## Simulators (no car needed)
 
 Every screen can be tried without a car. Pick one in **Lead or simulator**:
 
-- **The bench simulators** (Integrale 16v, 8v Kat, Evo 2): the factory tables turned into raw bytes. Under
-  **Simulated engine** set the engine speed, throttle and temperatures, use the four presets, short a sensor or
-  force a fault, or run the drive cycle.
+- **The bench simulators** (Integrale 16v, 8v Kat, Evo 2): the factory tables turned into raw bytes. Picking one
+  opens the **Simulator controls** window, which stays beside the main window on every screen: set the engine
+  speed, throttle and temperatures, use the four presets, short a sensor or force a fault, or run the drive cycle.
+  Values set before Connect apply from the moment it connects. Closed by mistake, it comes back with the
+  **Simulator controls** button next to Connect.
 - **Simulator: your EPROM image, on the emulator (ROM):** choose a chip image (.bin) and the ECU's own program runs
   on an MC6801U4 emulator, in real time: it sends its own ID frame at key-on, decides its own faults and answers
   the tester itself. The controls turn the ignition, set the engine speed and the sensor inputs (as the 0-255

@@ -42,7 +42,7 @@ Only after those: the actuator tests, one at a time, watching and listening to t
 the lead, with its time, to a text file in `Documents\OpenIAW recordings` named `... capture ....txt`. It is the most
 useful thing to attach when an ECU does not identify, or when something looks wrong on the wire. It holds only the
 bytes, the time and the port name: nothing about you or the car. The setting is kept until you untick it, and a
-simulator is never captured.
+simulator is never captured. To see what is in one before you send it, press **Read** next to it in the recordings list.
 
 ## How to report
 

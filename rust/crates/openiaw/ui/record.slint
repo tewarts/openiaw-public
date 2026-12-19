@@ -7,6 +7,8 @@ export struct RecordingRow {
     name: string,
     detail: string,
     path: string,
+    // a raw capture (bytes on the wire), read in its own window rather than replayed
+    capture: bool,
 }
 
 // The recordings in the recordings folder, newest first, on the Connect screen.
@@ -20,7 +22,7 @@ export component RecordingsList inherits VerticalLayout {
     spacing: Sizes.space-s;
     SectionHeading {
         title: "Replay a recording";
-        caption: "A replay shows a recorded session on every screen, as if it were live. Nothing is sent to any ECU, and the tests stay off.";
+        caption: "A replay shows a recorded session on every screen, as if it were live. Nothing is sent to any ECU, and the tests stay off. A raw capture opens in its own window, byte by byte, with what each byte means.";
     }
     if root.rows.length == 0: Text {
         text: "No recordings yet. Press Record in the bar above while connected, and they are saved in " + root.folder + ".";
@@ -48,9 +50,9 @@ export component RecordingsList inherits VerticalLayout {
                 }
             }
             Btn {
-                text: "Replay";
+                text: r.capture ? "Read" : "Replay";
                 key: r.path;
-                enabled: root.enabled;
+                enabled: root.enabled || r.capture;
                 clicked => {
                     root.replay(r.path);
                 }
@@ -65,8 +67,7 @@ export component RecordingsList inherits VerticalLayout {
         spacing: Sizes.space-m;
         alignment: start;
         Btn {
-            text: "Open a recording kept elsewhere";
-            enabled: root.enabled;
+            text: "Open a recording or capture kept elsewhere";
             clicked => {
                 root.open-other();
             }

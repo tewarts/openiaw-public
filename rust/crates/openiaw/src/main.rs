@@ -2,6 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod capture;
+mod simwin;
+mod tools;
 mod cluster;
 mod display;
 mod eprom_view;
@@ -60,7 +62,9 @@ struct Connection {
 
 struct State {
     families: Arc<Families>,
+    /// the serial ports in the list, by name (after the simulators), and what is behind each
     serial_ports: Vec<String>,
+    port_infos: Vec<iaw_core::link::PortInfo>,
     connection: Option<Connection>,
     /// a second ECU on its own lead (twin-ECU cars), read only
     second: Option<Connection>,
@@ -91,6 +95,35 @@ fn show_vin(app: &App, text: &str) {
         .map(|l| VinLine { label: l.label.into(), value: l.value.into(), warn: l.warn })
         .collect();
     app.set_vin_lines(slint::ModelRc::new(slint::VecModel::from(lines)));
+}
+
+/// Fills the lead list from a port scan, keeping the leads chosen in both lists by name.
+fn fill_port_list(app: &App, st: &mut State, scan: Vec<iaw_core::link::PortInfo>) {
+    let keep = |index: i32, st: &State| (index.max(0) as usize).checked_sub(FIRST_SERIAL).and_then(|i| st.serial_ports.get(i).cloned());
+    let (first, second) = (keep(app.get_port_index(), st), keep(app.get_second_index(), st));
+    st.serial_ports = scan.iter().map(|p| p.name.clone()).collect();
+    let mut items: Vec<String> = SIMULATORS.iter().map(|(l, _)| l.to_string()).collect();
+    items.push(ROM_ENTRY.into());
+    items.extend(scan.iter().map(|p| p.label()));
+    st.port_infos = scan;
+    app.set_ports(strings(items));
+    let place = |name: Option<String>, st: &State| {
+        name.map(|n| st.serial_ports.iter().position(|p| *p == n).map_or(-1, |i| (i + FIRST_SERIAL) as i32))
+    };
+    if let Some(i) = place(first, st) {
+        app.set_port_index(i);
+    }
+    if let Some(i) = place(second, st) {
+        app.set_second_index(i);
+    }
+}
+
+/// The lead to start on: the first FTDI lead, else the first other USB adapter.
+fn first_lead(infos: &[iaw_core::link::PortInfo]) -> Option<usize> {
+    infos
+        .iter()
+        .position(|p| p.chip == iaw_core::link::Chip::Ftdi)
+        .or_else(|| infos.iter().position(|p| p.chip.is_usb()))
 }
 
 /// Waits up to `limit` for a worker to end.
@@ -168,7 +201,11 @@ fn list_recordings() -> Vec<RecordingRow> {
     let Ok(dir) = std::fs::read_dir(recorder::folder()) else { return Vec::new() };
     let mut files: Vec<(std::time::SystemTime, std::path::PathBuf, u64)> = dir
         .flatten()
-        .filter(|e| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("csv")))
+        .filter(|e| {
+            let p = e.path();
+            let ext = |x: &str| p.extension().is_some_and(|e| e.eq_ignore_ascii_case(x));
+            ext("csv") || (ext("txt") && tools::is_capture(&p))
+        })
         .filter_map(|e| {
             let m = e.metadata().ok()?;
             Some((m.modified().ok()?, e.path(), m.len()))
@@ -178,10 +215,15 @@ fn list_recordings() -> Vec<RecordingRow> {
     files
         .into_iter()
         .take(8)
-        .map(|(_, path, len)| RecordingRow {
-            name: path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default().into(),
-            detail: format!("{:.0} kB", (len as f64 / 1024.0).ceil()).into(),
-            path: path.display().to_string().into(),
+        .map(|(_, path, len)| {
+            let capture = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("txt"));
+            let size = format!("{:.0} kB", (len as f64 / 1024.0).ceil());
+            RecordingRow {
+                name: path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default().into(),
+                detail: if capture { format!("{size}, raw capture (bytes on the wire)") } else { size }.into(),
+                path: path.display().to_string().into(),
+                capture,
+            }
         })
         .collect()
 }
@@ -210,6 +252,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let state = Rc::new(RefCell::new(State {
         families: families.clone(),
         serial_ports: Vec::new(),
+        port_infos: Vec::new(),
         connection: None,
         second: None,
         sim_model: Arc::new(Mutex::new(BenchModel::default())),
@@ -221,12 +264,7 @@ fn main() -> Result<(), slint::PlatformError> {
         move || {
             let w = weak.unwrap();
             let app = w.global::<App>();
-            let mut st = state.borrow_mut();
-            st.serial_ports = SerialLine::available();
-            let mut items: Vec<String> = SIMULATORS.iter().map(|(l, _)| l.to_string()).collect();
-            items.push(ROM_ENTRY.into());
-            items.extend(st.serial_ports.iter().cloned());
-            app.set_ports(strings(items));
+            fill_port_list(&app, &mut state.borrow_mut(), SerialLine::scan());
         }
     };
     fill_ports();
@@ -242,7 +280,55 @@ fn main() -> Result<(), slint::PlatformError> {
             .or_else(|| st.serial_ports.iter().position(|p| *p == last).map(|i| i + FIRST_SERIAL));
         if let Some(i) = index {
             app.set_port_index(i as i32);
+        } else if let Some(i) = first_lead(&st.port_infos) {
+            // the last lead is not plugged in: a lead that is, FTDI first
+            app.set_port_index((i + FIRST_SERIAL) as i32);
         }
+    } else if let Some(i) = first_lead(&state.borrow().port_infos) {
+        // a first run with a lead plugged in starts on it
+        app.set_port_index((i + FIRST_SERIAL) as i32);
+    }
+    // a lead plugged in or pulled out while nothing is connected is seen within two seconds
+    let detect_timer = slint::Timer::default();
+    {
+        let weak = window.as_weak();
+        let state = state.clone();
+        detect_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(2), move || {
+            let Some(w) = weak.upgrade() else { return };
+            let app = w.global::<App>();
+            if snapshot::running() || app.get_connect_stage() != 0 || app.get_lead_checking() {
+                return;
+            }
+            let mut st = state.borrow_mut();
+            if st.connection.is_some() || st.second.is_some() {
+                return;
+            }
+            let scan = SerialLine::scan();
+            let names: Vec<&String> = scan.iter().map(|p| &p.name).collect();
+            if names == st.serial_ports.iter().collect::<Vec<_>>() {
+                return;
+            }
+            let selected = (app.get_port_index().max(0) as usize).checked_sub(FIRST_SERIAL).and_then(|i| st.serial_ports.get(i).cloned());
+            let added: Vec<iaw_core::link::PortInfo> =
+                scan.iter().filter(|p| !st.serial_ports.contains(&p.name) && p.chip.is_usb()).cloned().collect();
+            let gone = selected.as_ref().filter(|s| !names.contains(s)).cloned();
+            fill_port_list(&app, &mut st, scan);
+            let mut note = Vec::new();
+            if let Some(g) = gone {
+                note.push(format!("{g} was unplugged."));
+            }
+            if let Some(new) = added.iter().find(|p| p.chip == iaw_core::link::Chip::Ftdi).or(added.first()) {
+                if let Some(i) = st.serial_ports.iter().position(|n| *n == new.name) {
+                    app.set_port_index((i + FIRST_SERIAL) as i32);
+                }
+                note.push(format!("Lead found: {}. It is selected; press Check the lead to test it.", new.label()));
+                simwin::hide();
+                app.set_sim_picked(false);
+            }
+            if !note.is_empty() {
+                app.set_lead_check_text(note.join(" ").into());
+            }
+        });
     }
     app.set_families(strings(families.values().map(|f| f.label().to_string())));
     let fill_variants = {
@@ -393,6 +479,11 @@ fn main() -> Result<(), slint::PlatformError> {
             };
             app.set_simulated(simulated);
             app.set_sim_controls(simulated && index < SIMULATORS.len());
+            if simulated && index < SIMULATORS.len() && other.is_empty() {
+                simwin::open(&app, SIMULATORS[index].0);
+            } else {
+                simwin::hide();
+            }
             app.set_rom_controls(index == ROM_INDEX && other.is_empty());
             app.set_replaying(false);
             app.set_connect_message(format!("Opening {name}...").into());
@@ -532,17 +623,27 @@ fn main() -> Result<(), slint::PlatformError> {
                 app.set_lead_check_text("Choose a lead first.".into());
                 return;
             };
+            let chip = st.port_infos.iter().find(|p| p.name.eq_ignore_ascii_case(&name)).map(|p| p.chip);
             app.set_lead_checking(true);
             app.set_lead_check_text(format!("Checking the lead on {name}...").into());
             let weak = weak.clone();
             std::thread::spawn(move || {
-                let lines = match iaw_core::link::open_port(&name) {
-                    Err(e) => vec![format!("[FAIL] Could not open {name}: {e}")],
-                    Ok(mut port) => iaw_core::leadcheck::check(port.as_mut())
-                        .into_iter()
-                        .map(|(level, text)| format!("[{}] {text}", level.tag()))
-                        .collect(),
+                let mut found = match chip {
+                    Some(c) => {
+                        let latency = (c == iaw_core::link::Chip::Ftdi).then(|| iaw_core::leadcheck::ftdi_latency_ms(&name)).flatten();
+                        iaw_core::leadcheck::chip_lines(c, latency)
+                    }
+                    None if name.contains("://") => Vec::new(),
+                    None => vec![(iaw_core::leadcheck::Level::Fail, format!("{name} is not connected to this PC: plug the lead in, or pick it from the list."))],
                 };
+                let blocked = found.iter().any(|(l, _)| *l == iaw_core::leadcheck::Level::Fail);
+                if !blocked {
+                    match iaw_core::link::open_port(&name) {
+                        Err(e) => found.push((iaw_core::leadcheck::Level::Fail, format!("Could not open {name}: {e}. Another program may have it open."))),
+                        Ok(mut port) => found.extend(iaw_core::leadcheck::check(port.as_mut())),
+                    }
+                }
+                let lines: Vec<String> = found.into_iter().map(|(level, text)| format!("[{}] {text}", level.tag())).collect();
                 let _ = weak.upgrade_in_event_loop(move |w| {
                     let app = w.global::<App>();
                     app.set_lead_checking(false);
@@ -718,14 +819,30 @@ fn main() -> Result<(), slint::PlatformError> {
             launch(&w, &mut st, PortChoice::Replay(path));
         };
         let start = start_replay.clone();
-        app.on_replay(move |path| start(std::path::PathBuf::from(path.as_str())));
+        let fams = families.clone();
+        app.on_replay(move |path| {
+            let path = std::path::PathBuf::from(path.as_str());
+            if tools::is_capture(&path) {
+                let _ = tools::open_capture(&path, &fams);
+            } else {
+                start(path);
+            }
+        });
+        let fams = families.clone();
+        let weak = window.as_weak();
         app.on_open_recording(move || {
             let picked = rfd::FileDialog::new()
-                .set_title("Open a recording")
-                .add_filter("OpenIAW recording (CSV)", &["csv"])
+                .set_title("Open a recording or a raw capture")
+                .add_filter("OpenIAW recording or raw capture", &["csv", "txt"])
+                .add_filter("Any file", &["*"])
                 .set_directory(recorder::folder())
                 .pick_file();
-            if let Some(p) = picked {
+            let Some(p) = picked else { return };
+            if tools::is_capture(&p) {
+                let _ = tools::open_capture(&p, &fams);
+            } else if let Some(w) = weak.upgrade().filter(|w| w.global::<App>().get_connected()) {
+                w.global::<App>().set_error_text("Disconnect first to replay a recording (a raw capture can be read at any time).".into());
+            } else {
                 start_replay(p);
             }
         });
@@ -900,6 +1017,8 @@ fn main() -> Result<(), slint::PlatformError> {
             Some(k) if k == "kwp" => snapshot::schedule_kwp(&window, dir, sim),
             Some(b) if b == "both" => snapshot::schedule_both(&window, dir, sim),
             Some(b) if b == "audit" => snapshot::schedule_audit(&window, dir, sim),
+            Some(b) if b == "simwin" => snapshot::schedule_simwin(&window, dir, sim),
+            Some(t) if t == "tools" => snapshot::schedule_tools(&window, dir, std::path::PathBuf::from(args.next().unwrap_or_default())),
             Some(r) if r == "rom" => snapshot::schedule_rom(&window, dir, std::path::PathBuf::from(args.next().unwrap_or_default())),
             Some(e) if e == "eprom" => {
                 let image = std::path::PathBuf::from(args.next().unwrap_or_default());
@@ -909,6 +1028,42 @@ fn main() -> Result<(), slint::PlatformError> {
             None => snapshot::schedule(&window, dir, sim),
         }
     }
+    simwin::install(&window)?;
+    {
+        let weak = window.as_weak();
+        let pick = move || {
+            let Some(w) = weak.upgrade() else { return };
+            let app = w.global::<App>();
+            let index = app.get_port_index();
+            let sim = index >= 0 && (index as usize) < SIMULATORS.len() && app.get_other_port().trim().is_empty();
+            app.set_sim_picked(sim);
+            if sim {
+                simwin::open(&app, SIMULATORS[index as usize].0);
+            } else if !app.get_sim_controls() {
+                simwin::hide();
+            }
+        };
+        app.on_port_picked(pick.clone());
+        let weak = window.as_weak();
+        app.on_sim_window_open(move || {
+            let Some(w) = weak.upgrade() else { return };
+            let app = w.global::<App>();
+            let index = app.get_port_index().max(0) as usize;
+            simwin::open(&app, SIMULATORS.get(index).map_or("Simulator", |s| s.0));
+        });
+        // the picked entry at start: the button shows for a simulator, but no window opens until asked or connected
+        let index = app.get_port_index();
+        app.set_sim_picked(index >= 0 && (index as usize) < SIMULATORS.len());
+    }
+    // closing the main window closes the simulator controls too, so the program ends
+    app.on_vin_window_open(|| {
+        let _ = tools::open_vin();
+    });
+    window.window().on_close_requested(|| {
+        simwin::hide();
+        tools::hide_all();
+        slint::CloseRequestResponse::HideWindow
+    });
     let result = window.run();
     // a KWP2000 output test is stopped with 30 LID 00 before the program ends
     kwp_view::shutdown(STOP_WAIT);

@@ -90,6 +90,85 @@ pub fn report(echoes: usize, times: &[f64]) -> Vec<Line> {
     out
 }
 
+/// The FTDI driver's latency timer for `port`, in ms, from the registry (read only), or None when it cannot be
+/// read: not an FTDI lead, or Windows would not say.
+pub fn ftdi_latency_ms(port: &str) -> Option<u32> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let reg = std::env::var_os("SystemRoot")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| "C:\\Windows".into())
+            .join("System32")
+            .join("reg.exe");
+        let out = std::process::Command::new(reg)
+            .args(["query", r"HKLM\SYSTEM\CurrentControlSet\Enum\FTDIBUS", "/s"])
+            .creation_flags(0x0800_0000) // no console window
+            .output()
+            .ok()?;
+        latency_from_reg(&String::from_utf8_lossy(&out.stdout), port)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = port;
+        None
+    }
+}
+
+/// The LatencyTimer value in the same registry key as PortName = `port`, in `reg query /s` output.
+pub fn latency_from_reg(text: &str, port: &str) -> Option<u32> {
+    let mut name: Option<String> = None;
+    let mut latency: Option<u32> = None;
+    let mut found = None;
+    let mut close = |name: &Option<String>, latency: Option<u32>| {
+        if name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(port)) && found.is_none() {
+            found = latency;
+        }
+    };
+    for line in text.lines() {
+        if line.starts_with("HKEY_") {
+            close(&name, latency);
+            name = None;
+            latency = None;
+            continue;
+        }
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        match parts.as_slice() {
+            ["PortName", "REG_SZ", v] => name = Some(v.to_string()),
+            ["LatencyTimer", "REG_DWORD", v] => latency = u32::from_str_radix(v.trim_start_matches("0x"), 16).ok(),
+            _ => {}
+        }
+    }
+    close(&name, latency);
+    found
+}
+
+/// The check's lines about the chip behind the port and, for an FTDI lead, its latency timer.
+pub fn chip_lines(chip: crate::link::Chip, latency_ms: Option<u32>) -> Vec<Line> {
+    use crate::link::Chip;
+    let mut out = Vec::new();
+    match chip {
+        Chip::Ftdi => {
+            out.push((Level::Pass, "An FTDI USB lead: the kind the user guide asks for (exact 7812.5 and 5000 baud).".into()));
+            match latency_ms {
+                Some(1) => out.push((Level::Pass, "Its latency timer is 1 ms, as it should be.".into())),
+                Some(ms) => out.push((
+                    Level::Warn,
+                    format!("Its latency timer is {ms} ms: set it to 1 ms (Device Manager > Ports > the lead > Properties > Port Settings > Advanced). At {ms} ms each read takes far longer and engine-speed readings are missed."),
+                )),
+                None => out.push((Level::Info, "Its latency timer could not be read: check it is 1 ms in Device Manager.".into())),
+            }
+        }
+        Chip::OtherUsb(_) => out.push((
+            Level::Warn,
+            format!("A {}, not FTDI. It may work; the lead the user guide asks for is FTDI, whose speeds match the ECU's exactly.", chip.words()),
+        )),
+        Chip::Bluetooth => out.push((Level::Fail, "A Bluetooth port, not a lead: pick the lead's COM port.".into())),
+        Chip::Other => out.push((Level::Warn, "Windows does not say this is a USB lead: is it the right port?".into())),
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -141,5 +220,22 @@ mod tests {
         assert!(lines[1].1.contains("latency timer"));
         let lines = report(PROBES, &[2.0; PROBES]);
         assert_eq!(lines[1].0, Level::Pass);
+    }
+
+    #[test]
+    fn latency_is_read_from_the_registry_listing() {
+        let text = "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Enum\\FTDIBUS\\VID_0403+PID_6001+A1\\0000\\Device Parameters\r\n    PortName    REG_SZ    COM3\r\n    LatencyTimer    REG_DWORD    0x10\r\n\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Enum\\FTDIBUS\\VID_0403+PID_6001+B2\\0000\\Device Parameters\r\n    LatencyTimer    REG_DWORD    0x1\r\n    PortName    REG_SZ    COM4\r\n";
+        assert_eq!(latency_from_reg(text, "COM3"), Some(16));
+        assert_eq!(latency_from_reg(text, "com4"), Some(1));
+        assert_eq!(latency_from_reg(text, "COM5"), None);
+    }
+
+    #[test]
+    fn chip_lines_say_what_to_do() {
+        use crate::link::Chip;
+        assert_eq!(chip_lines(Chip::Ftdi, Some(16))[1].0, Level::Warn);
+        assert_eq!(chip_lines(Chip::Ftdi, Some(1))[1].0, Level::Pass);
+        assert_eq!(chip_lines(Chip::OtherUsb(0x1A86), None)[0].0, Level::Warn);
+        assert_eq!(chip_lines(Chip::Bluetooth, None)[0].0, Level::Fail);
     }
 }

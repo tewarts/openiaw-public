@@ -499,6 +499,7 @@ pub fn disconnected(w: &MainWindow, error: Option<String>) {
     let app = w.global::<App>();
     // nothing from the last ECU stays on screen as if current
     app.set_sim_controls(false);
+    crate::simwin::sync(&app);
     app.set_rom_controls(false);
     app.set_identity(facts_model(Vec::new()));
     app.set_connected(false);

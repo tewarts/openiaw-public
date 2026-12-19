@@ -106,7 +106,7 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<u8>, KwpError> {
 }
 
 /// (data length, index of the first data byte) from the bytes received so far, once there are enough.
-fn header_len(bytes: &[u8]) -> Option<(usize, usize)> {
+pub(crate) fn header_len(bytes: &[u8]) -> Option<(usize, usize)> {
     let fmt = *bytes.first()?;
     let addressed = fmt & 0xC0 != 0;
     let mut start = if addressed { 3 } else { 1 };

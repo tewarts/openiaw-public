@@ -363,8 +363,89 @@ impl SerialLine {
 
     /// The serial ports this computer has, for the Connect screen.
     pub fn available() -> Vec<String> {
-        serialport::available_ports().map(|v| v.into_iter().map(|p| p.port_name).collect()).unwrap_or_default()
+        Self::scan().into_iter().map(|p| p.name).collect()
     }
+
+    /// Every serial port, with what is behind it: FTDI leads first, then other USB adapters, then the rest.
+    pub fn scan() -> Vec<PortInfo> {
+        let mut found: Vec<PortInfo> = serialport::available_ports()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|p| match p.port_type {
+                serialport::SerialPortType::UsbPort(u) => {
+                    let product = u.product.clone().or(u.manufacturer.clone()).unwrap_or_default();
+                    PortInfo { name: p.port_name, chip: Chip::from_vid(u.vid), product }
+                }
+                serialport::SerialPortType::BluetoothPort => PortInfo { name: p.port_name, chip: Chip::Bluetooth, product: String::new() },
+                _ => PortInfo { name: p.port_name, chip: Chip::Other, product: String::new() },
+            })
+            .collect();
+        found.sort_by_key(|p| (p.chip.rank(), port_number(&p.name), p.name.clone()));
+        found
+    }
+}
+
+/// What is behind a serial port, as Windows reports it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PortInfo {
+    pub name: String,
+    pub chip: Chip,
+    /// the USB product name, where the adapter gives one
+    pub product: String,
+}
+
+/// The USB-serial chip, from its USB vendor ID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Chip {
+    /// 0x0403: the chip the lead in the user guide uses (the FT232R gives 7812.5 and 5000 baud exactly)
+    Ftdi,
+    /// 0x1A86 (CH340 and kin), 0x067B (Prolific PL2303), 0x10C4 (Silicon Labs CP210x), or another USB adapter
+    OtherUsb(u16),
+    Bluetooth,
+    /// a built-in port, or one Windows says nothing about
+    Other,
+}
+
+impl Chip {
+    pub fn from_vid(vid: u16) -> Chip {
+        if vid == 0x0403 { Chip::Ftdi } else { Chip::OtherUsb(vid) }
+    }
+    fn rank(self) -> u8 {
+        match self {
+            Chip::Ftdi => 0,
+            Chip::OtherUsb(_) => 1,
+            Chip::Other => 2,
+            Chip::Bluetooth => 3,
+        }
+    }
+    /// A few words for the port list.
+    pub fn words(self) -> String {
+        match self {
+            Chip::Ftdi => "FTDI USB lead".into(),
+            Chip::OtherUsb(0x1A86) => "CH340 USB adapter".into(),
+            Chip::OtherUsb(0x067B) => "Prolific USB adapter".into(),
+            Chip::OtherUsb(0x10C4) => "Silicon Labs USB adapter".into(),
+            Chip::OtherUsb(v) => format!("USB adapter (vendor {v:04X})"),
+            Chip::Bluetooth => "Bluetooth: not a lead".into(),
+            Chip::Other => "built-in or unknown port".into(),
+        }
+    }
+    /// Whether this is likely a diagnostic lead at all.
+    pub fn is_usb(self) -> bool {
+        matches!(self, Chip::Ftdi | Chip::OtherUsb(_))
+    }
+}
+
+impl PortInfo {
+    /// The port as the list shows it: "COM4 (FTDI USB lead)".
+    pub fn label(&self) -> String {
+        format!("{} ({})", self.name, self.chip.words())
+    }
+}
+
+/// COM4 -> 4, for sorting COM10 after COM9.
+fn port_number(name: &str) -> u32 {
+    name.trim_start_matches(|c: char| !c.is_ascii_digit()).parse().unwrap_or(u32::MAX)
 }
 
 impl Port for SerialLine {

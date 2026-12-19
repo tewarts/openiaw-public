@@ -83,6 +83,15 @@ P8 test framing (`end_by`, `stopped_status`), and the early IAW's note that faul
 
 ### Not released yet
 
+- Lead list: each port names the chip behind it (FTDI, CH340, Prolific, Silicon Labs, Bluetooth), FTDI leads come
+  first, and a lead plugged in is found and picked within two seconds (back from the Python version).
+- Check the lead: also says when the port is not there, what chip it is, and for an FTDI lead whether its latency
+  timer is 1 ms (read only).
+- Simulator controls in their own window again, opened when a bench simulator is picked (back from the Python
+  version).
+- Raw capture reader: captures are listed with the recordings and open byte by byte with what each byte means, for
+  early IAW and KWP2000.
+- VIN decoder window on the Connect screen, with no car needed.
 - Code tidied to the Rust linter's advice: no notes left. Four rules are set aside where following them would be
   wrong, each with a comment saying why. Nothing the program does has changed.
 
