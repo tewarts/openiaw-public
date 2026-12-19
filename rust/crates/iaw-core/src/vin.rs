@@ -140,6 +140,10 @@ pub fn decode(text: &str) -> Vec<Line> {
         }
         out.push(line("Characters", why, true));
     }
+    // a character outside ASCII is never in a VIN (said above); counting bytes or slicing by them would go wrong
+    if !vin.is_ascii() {
+        return out;
+    }
     if vin.len() != 17 {
         out.push(line(
             "Length",
@@ -212,6 +216,14 @@ pub fn decode(text: &str) -> Vec<Line> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_letter_outside_ascii_is_refused_not_a_crash() {
+        // 15 characters and an e-acute are 17 bytes: this used to slice inside the e-acute and crash
+        let got = decode("ZLA831AB00000é1");
+        assert!(got.iter().any(|l| l.label == "Characters" && l.warn));
+        assert!(!got.iter().any(|l| l.label == "Maker"));
+    }
 
     fn get<'a>(lines: &'a [Line], label: &str) -> &'a Line {
         lines.iter().find(|l| l.label == label).unwrap_or_else(|| panic!("no {label} in {lines:?}"))

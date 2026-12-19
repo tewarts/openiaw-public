@@ -17,11 +17,13 @@ struct Shared {
     running: bool,
     /// what is read: the controller, and the port
     label: String,
+    /// the serial port held (None: the simulated controller)
+    port: Option<String>,
     latest: Option<(Sample, Instant)>,
     text: String,
 }
 
-static SHARED: Mutex<Shared> = Mutex::new(Shared { running: false, label: String::new(), latest: None, text: String::new() });
+static SHARED: Mutex<Shared> = Mutex::new(Shared { running: false, label: String::new(), port: None, latest: None, text: String::new() });
 /// Moves on at every start and stop: a reader thread ends when it no longer holds the current number.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
@@ -42,6 +44,7 @@ pub fn start(kind: Option<Kind>, port: Option<String>) {
         s.latest = None;
         s.text = format!("Opening {label}...");
         s.label = label;
+        s.port = port.clone();
     }
     let spawned = std::thread::Builder::new().name("wideband".into()).spawn(move || match (kind, port) {
         (Some(k), Some(p)) => read_serial(generation, k, &p),
@@ -64,6 +67,12 @@ pub fn stop() {
 
 pub fn running() -> bool {
     shared().running
+}
+
+/// The serial port the wideband is read on, while it runs (None too for the simulated controller).
+pub fn port() -> Option<String> {
+    let s = shared();
+    if s.running { s.port.clone() } else { None }
 }
 
 pub fn label() -> String {
@@ -141,10 +150,18 @@ fn finish(generation: u64, text: String) {
 }
 
 fn read_serial(generation: u64, kind: Kind, port: &str) {
-    let mut line = match open_port(port) {
-        Ok(p) => p,
-        Err(e) => return finish(generation, format!("Could not open {port}: {e}. Is another program using it?")),
+    // a reader just stopped on the same port lets it go within one read timeout: try for a second
+    let opened_at = Instant::now();
+    let mut line = loop {
+        match open_port(port) {
+            Ok(p) => break p,
+            Err(_) if opened_at.elapsed() < Duration::from_secs(1) && alive(generation) => std::thread::sleep(Duration::from_millis(50)),
+            Err(e) => return finish(generation, format!("Could not open {port}: {e}. Is another program using it?")),
+        }
     };
+    if !alive(generation) {
+        return;
+    }
     if let Err(e) = line.set_baud(kind.baud()) {
         return finish(generation, format!("{port} refused {} baud: {e}", kind.baud()));
     }

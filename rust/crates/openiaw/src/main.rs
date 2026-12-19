@@ -365,13 +365,23 @@ fn main() -> Result<(), slint::PlatformError> {
         app.on_wb_start(move || {
             let w = weak.unwrap();
             let app = w.global::<App>();
-            let kind = wb_kind(app.get_wb_kind());
+            let index = app.get_wb_kind();
+            if index < 0 || index as usize > iaw_core::wideband::Kind::ALL.len() {
+                app.set_wb_text("Pick the wideband controller first.".into());
+                return;
+            }
+            let kind = wb_kind(index);
+            if kind.is_none() && app.get_connected() && !app.get_simulated() && !app.get_replaying() {
+                app.set_wb_text("The simulated controller is only for simulators and replays: its made-up AFR must never mix with a real car's readings.".into());
+                return;
+            }
             let st = state.borrow();
             let port = match kind {
                 None => None,
-                Some(_) => match st.serial_ports.get(app.get_wb_port().max(0) as usize) {
+                // no port picked (-1) is never "the first port"
+                Some(_) => match usize::try_from(app.get_wb_port()).ok().and_then(|i| st.serial_ports.get(i)) {
                     None => {
-                        app.set_wb_text("No serial port to read the wideband on: plug in its lead, then press Refresh by the ECU's lead.".into());
+                        app.set_wb_text("Pick the wideband's serial port first (plug in its lead, then press Refresh by the ECU's lead if it is not listed).".into());
                         return;
                     }
                     Some(p) => {
@@ -600,6 +610,16 @@ fn main() -> Result<(), slint::PlatformError> {
                 app.set_error_text("Choose a lead or a simulator first.".into());
                 return;
             };
+            // the wideband holds its own lead: a Connect on it would fail with "Access denied"
+            if !simulated && wideband::port().is_some_and(|p| p.eq_ignore_ascii_case(&name)) {
+                app.set_error_text(format!("{name} is the wideband's lead: stop the wideband, or pick the ECU's own lead.").into());
+                return;
+            }
+            // made-up AFR must never go into a real car's readings or recordings
+            if !simulated && wideband::running() && wideband::port().is_none() {
+                wideband::stop();
+                app.set_wb_text("The simulated wideband was stopped: a real car is being connected. Pick your controller to read a real one.".into());
+            }
             app.set_simulated(simulated);
             app.set_sim_controls(simulated && index < SIMULATORS.len());
             if simulated && index < SIMULATORS.len() && other.is_empty() {

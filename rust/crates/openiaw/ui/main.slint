@@ -1223,6 +1223,10 @@ export component MainWindow inherits Window {
             self.focus();
         }
         key-pressed(event) => {
+            // an open dialog keeps the keys: nothing changes behind it
+            if App.polling-open || App.help-open || App.confirm-open {
+                return reject;
+            }
             // F1-F9 open the screens in the tabs' order, as in the former Python version
             if event.text == Key.F1 { App.goto(0); return accept; }
             if event.text == Key.F2 { App.goto(1); return accept; }

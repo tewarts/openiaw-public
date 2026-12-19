@@ -872,10 +872,13 @@ type AuditStep = (&'static str, u32, Box<dyn Fn(&App)>);
 
 fn audit_state(app: &App) -> String {
     format!(
-        "screen {} | connected {} stage {} | status '{}' | connect '{}' | error '{}' | tests opted {} allowed {} running {} | test '{}' | interlock '{}' | confirm {} | rec {} '{}' | replay {} | second {} '{}' | kwp {} '{}' test {} | help {} | polling-open {}",
+        "screen {} | connected {} stage {} | wb {} '{}' '{}' | status '{}' | connect '{}' | error '{}' | tests opted {} allowed {} running {} | test '{}' | interlock '{}' | confirm {} | rec {} '{}' | replay {} | second {} '{}' | kwp {} '{}' test {} | help {} | polling-open {}",
         app.get_screen(),
         app.get_connected(),
         app.get_connect_stage(),
+        app.get_wb_running(),
+        app.get_wb_reading(),
+        app.get_wb_text(),
         app.get_status_text(),
         app.get_connect_message(),
         app.get_error_text(),
@@ -1203,6 +1206,83 @@ pub fn schedule_audit(w: &MainWindow, dir: PathBuf, sim: i32) {
         a.invoke_kwp_disconnect();
         a.set_screen(0);
     })));
+    // ---- E: what came after 0.1.4: the wideband, the measured AFR table, the dashboard window and the F-keys
+    let key = |w: &slint::Weak<MainWindow>, k: slint::SharedString| {
+        if let Some(w) = w.upgrade() {
+            w.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: k.clone() });
+            w.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: k });
+        }
+    };
+    let ww = w.as_weak();
+    steps.push(s("e-fkeys", 1, Box::new(move |a| {
+        a.set_screen(0);
+        for k in [slint::platform::Key::F2, slint::platform::Key::F4, slint::platform::Key::F8, slint::platform::Key::F9, slint::platform::Key::F6] {
+            key(&ww, k.into());
+        }
+    })));
+    let ww = w.as_weak();
+    steps.push(s("e-fkey-behind-help", 1, Box::new(move |a| {
+        a.set_help_open(true);
+        key(&ww, slint::platform::Key::F3.into());
+    })));
+    steps.push(s("e-fkey-behind-help-closed", 1, Box::new(|a| a.set_help_open(false))));
+    steps.push(s("e-wb-stop-idle", 1, Box::new(|a| {
+        a.set_screen(0);
+        a.invoke_wb_stop();
+        a.invoke_wb_stop();
+    })));
+    steps.push(s("e-wb-kind-out-of-range", 1, Box::new(|a| {
+        a.set_wb_kind(99);
+        a.invoke_wb_kind_changed();
+        a.set_wb_kind(-4);
+        a.invoke_wb_kind_changed();
+        a.set_wb_port(999);
+        a.invoke_wb_start();
+    })));
+    steps.push(s("e-wb-real-kind-bad-port", 2, Box::new(|a| {
+        a.set_wb_kind(1);
+        a.set_wb_port(-1);
+        a.invoke_wb_start();
+    })));
+    steps.push(s("e-wb-start-twice", 8, Box::new(|a| {
+        a.set_wb_kind(0);
+        a.invoke_wb_kind_changed();
+        a.invoke_wb_start();
+        a.invoke_wb_start();
+    })));
+    steps.push(s("e-wb-connect-sim", 8, Box::new(|a| {
+        a.set_port_index(0);
+        a.set_other_port("".into());
+        a.set_sim_rpm(3000.0);
+        a.invoke_sim_changed();
+        a.invoke_connect();
+    })));
+    steps.push(s("e-wb-live", 2, Box::new(|a| a.set_screen(2))));
+    steps.push(s("e-wb-afr-live", 2, Box::new(|a| a.set_screen(6))));
+    steps.push(s("e-afr-clear-twice", 2, Box::new(|a| {
+        a.invoke_afr_clear();
+        a.invoke_afr_clear();
+    })));
+    steps.push(s("e-dash-window-open-twice", 3, Box::new(|a| {
+        a.set_screen(4);
+        crate::dashwin::open(a);
+        crate::dashwin::open(a);
+    })));
+    steps.push(s("e-dash-window-close", 1, Box::new(|_| crate::dashwin::close())));
+    steps.push(s("e-wb-stop-while-connected", 3, Box::new(|a| {
+        a.set_screen(2);
+        a.invoke_wb_stop();
+    })));
+    steps.push(s("e-wb-restart-quickly", 6, Box::new(|a| {
+        a.invoke_wb_start();
+        a.invoke_wb_stop();
+        a.invoke_wb_start();
+    })));
+    steps.push(s("e-disconnect-wb-stays", 3, Box::new(|a| {
+        a.invoke_disconnect();
+        a.set_screen(0);
+    })));
+    steps.push(s("e-wb-stop-end", 2, Box::new(|a| a.invoke_wb_stop())));
     // ---- D: small and large windows
     for (name, scr) in [("d-small-connect", 0), ("d-small-live", 2), ("d-small-tests", 5), ("d-small-workshop", 8), ("d-small-kwp", 9), ("d-small-both", 7)] {
         steps.push(s(name, 2, Box::new(move |a| a.set_screen(scr))));

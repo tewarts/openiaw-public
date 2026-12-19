@@ -1,3 +1,32 @@
+# Second pass (2026-12-19, the unreleased version after 0.1.4)
+
+The click-through now has 94 steps. The 17 new ones cover what came after 0.1.4: F-keys pressed with a dialog open,
+the wideband started twice, stopped with nothing running, started with no controller or port picked, stopped and
+started again quickly, and left running through a Connect and a Disconnect; the measured AFR table cleared twice;
+the dashboard window opened twice and closed. New tests (`iaw-core/tests/garbage_input.rs`) feed random and hostile
+input to every reader of outside data: the four wideband decoders (thousands of random chunks, all-0xFF, all-0x00,
+headers with no end, a line with no end), wideband CSV logs, raw captures, recordings, VINs and the registry text
+the lead check reads. Each must answer or refuse, never crash.
+
+What it found, all fixed:
+
+| # | What happened | Fix |
+|---|---|---|
+| 1 | A letter outside English (an e-acute) typed into the VIN decoder crashed the program | The decoder says the letter never appears in a VIN and stops there |
+| 2 | A simulated wideband left running kept going when a real car was connected: made-up AFR would show and be recorded beside the car's readings | Connecting a real car stops the simulated wideband and says so; the simulated controller cannot be started while a real car is connected |
+| 3 | Connect on the port the wideband was reading failed with "Access denied" and no reason | "COMn is the wideband's lead: stop the wideband, or pick the ECU's own lead" |
+| 4 | F1-F9 changed screens behind an open dialog (help, polling, a test's confirmation) | The keys do nothing while a dialog is open |
+| 5 | A wideband log with a "Target AFR" column before the measured one was read from the target; a "Fuel pressure" column could be taken as the manifold pressure | Targets, corrections and trims are never the measured mixture; a plain "pressure" column is used only when there is no MAP or boost column, and never fuel or oil pressure |
+| 6 | Stopping the wideband and starting it again at once could fail with "port in use" while the old reader let go | The new reader tries for a second |
+| 7 | Start with a controller but no port picked opened the first port in the list | "Pick the wideband's serial port first" |
+| 8 | A controller choice out of range was taken as the simulated controller | "Pick the wideband controller first" |
+| 9 | During a replay, a wideband tile with no reading showed the live wideband's state (warming up, no bytes), which says nothing about the recording | "no fresh reading from the wideband" |
+
+Noted, not changed:
+
+- A wideband started in the middle of a recording is not added to that recording: a recording's columns are fixed
+  when it starts. Start the wideband first, then Record.
+
 # UI audit: a hostile click-through (2026-12-18, after 0.1.3)
 
 `openiaw --snapshot <folder> <sim> audit` drives the real program through 77 steps on the simulators and saves a

@@ -660,6 +660,7 @@ fn show_snapshot(app: &App, snap: &Snapshot, family_id: &str, _features: &[Strin
 /// The Live values tiles: every read with a tile that this session has polled, grouped, with its trend.
 fn show_tiles(v: &mut View, app: &App, snap: &Snapshot, fam: &Family, frame: Option<&str>) {
     let lost = snap.state == Some(iaw_core::session::State::Lost);
+    let replaying = app.get_replaying();
     let names: Vec<String> = tiles::READS
         .iter()
         .map(|r| r.0.to_string())
@@ -687,7 +688,8 @@ fn show_tiles(v: &mut View, app: &App, snap: &Snapshot, fam: &Family, frame: Opt
         if !fresh {
             t.value = "--".into();
             t.note = match spec {
-                None if !lost => crate::wideband::status_note().unwrap_or_else(|| "no fresh reading from the wideband".into()),
+                None if !lost && !replaying => crate::wideband::status_note().unwrap_or_else(|| "no fresh reading from the wideband".into()),
+                None => "no fresh reading from the wideband".into(),
                 _ => "no fresh reply".into(),
             }
             .into();

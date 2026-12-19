@@ -441,14 +441,19 @@ pub fn read_csv_log(text: &str) -> Result<Imported, String> {
     let lower: Vec<String> = header.iter().map(|h| h.to_lowercase()).collect();
     let find = |want: &dyn Fn(&str) -> bool| lower.iter().position(|h| want(h));
     let rpm = find(&|h| h.contains("rpm") || h.contains("engine speed")).ok_or("No engine speed (RPM) column.")?;
-    let afr_col = find(&|h| h.contains("afr") || h.contains("a/f") || h.contains("air/fuel") || h.contains("air fuel"));
-    let lambda_col = find(&|h| h.contains("lambda") && !h.contains("correction") && !h.contains("factor"));
+    // a target, a correction or a second sensor's error is never the measured mixture
+    let not_measured = |h: &str| ["target", "correction", "factor", "error", "trim", "cmd", "command"].iter().any(|w| h.contains(w));
+    let afr_col = find(&|h| (h.contains("afr") || h.contains("a/f") || h.contains("air/fuel") || h.contains("air fuel")) && !not_measured(h));
+    let lambda_col = find(&|h| h.contains("lambda") && !not_measured(h));
     let (mix, is_lambda) = match (afr_col, lambda_col) {
         (Some(c), _) => (c, false),
         (None, Some(c)) => (c, true),
         _ => return Err("No AFR or lambda column.".into()),
     };
-    let press = find(&|h| (h.contains("map") && !h.contains("cell")) || h.contains("manifold") || h.contains("boost") || h.contains("pressure"))
+    // the manifold's pressure: a MAP or boost column first, a plain "pressure" only if there is none (and never fuel
+    // or oil pressure)
+    let press = find(&|h| (h.contains("map") && !h.contains("cell")) || h.contains("manifold") || h.contains("boost"))
+        .or_else(|| find(&|h| h.contains("pressure") && !h.contains("fuel") && !h.contains("oil")))
         .ok_or("No manifold pressure or boost column.")?;
     let pname = lower[press].clone();
     let gauge = pname.contains("boost");
@@ -643,6 +648,10 @@ mod tests {
         let got = read_csv_log(lw).unwrap();
         assert_eq!(got.points[0], Point { rpm: 900.0, mbar: 350.0, afr: 14.7 });
         assert!(read_csv_log("a,b\n1,2\n").is_err());
+        // the measured AFR and the manifold, not the target or the fuel pressure beside them
+        let mixed = "RPM,Fuel pressure,Target AFR,MAP (mbar),AFR\n3000,3000,12.0,1500,13.1\n";
+        let got = read_csv_log(mixed).unwrap();
+        assert_eq!(got.points[0], Point { rpm: 3000.0, mbar: 1500.0, afr: 13.1 });
     }
 
     #[test]
